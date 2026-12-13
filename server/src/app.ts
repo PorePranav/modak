@@ -17,9 +17,22 @@ import productRouter from './routers/product.routes';
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: 'http://127.0.0.1:5500', credentials: true }));
+const allowedOrigins = (
+  process.env.CORS_ORIGINS || 'http://127.0.0.1:5500,http://localhost:5173'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
-app.use(express.json());
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      (req as Request).rawBody = buf;
+    },
+  }),
+);
 app.use(cookieParser());
 app.use(morgan('dev'));
 

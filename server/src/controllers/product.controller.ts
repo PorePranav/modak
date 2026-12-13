@@ -6,13 +6,14 @@ import { prisma } from '../lib/prisma';
 
 export const createProduct = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { name, description, price } = req.body;
+    const { name, description, price, imageUrl } = req.body;
 
     const newProduct = await prisma.product.create({
       data: {
         name,
         description,
         price,
+        imageUrl: imageUrl || null,
       },
     });
 

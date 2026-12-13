@@ -56,7 +56,7 @@ export const getAddressById = catchAsync(
     });
 
     if (!fetchedAddress)
-      return next(new AppError(`Adddress with id ${addressId} not found`, 404));
+      return next(new AppError(`Address with id ${addressId} not found`, 404));
 
     res.status(200).json({
       status: 'success',
@@ -146,6 +146,6 @@ export const deleteAddress = catchAsync(
     if (deletedAddress.count === 0)
       return next(new AppError(`Address with id ${addressId} not found`, 404));
 
-    res.status(204).json();
+    res.status(204).send();
   },
 );

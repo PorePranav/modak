@@ -4,15 +4,15 @@ export const createProductSchema = z.object({
   name: z
     .string('Please provide a valid name')
     .trim()
-    .min(2, 'Product name should be of atleast 2 characters')
-    .max(50, 'Product name can be of atmost 50 characters'),
+    .min(2, 'Product name should be at least 2 characters')
+    .max(50, 'Product name can be at most 50 characters'),
   description: z
     .string('Please provide a valid description')
     .trim()
-    .min(2, 'Product description should be of atleast 2 characters')
-    .max(250, 'Product description can be of atmost 250 characters'),
+    .min(2, 'Product description should be at least 2 characters')
+    .max(250, 'Product description can be at most 250 characters'),
   price: z
-    .number('Price should be anumber')
+    .number('Price should be a number')
     .positive('Price should be greater than Rs. 0')
     .multipleOf(0.01, 'Price can have at most 2 decimal places'),
   imageUrl: z

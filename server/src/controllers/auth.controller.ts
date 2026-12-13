@@ -22,12 +22,7 @@ export const signupUser = catchAsync(
         email,
         password: hashedPassword,
         role: UserRole.CUSTOMER,
-      },
-    });
-
-    await prisma.cart.create({
-      data: {
-        userId: newUser.id,
+        cart: { create: {} },
       },
     });
 
@@ -50,7 +45,7 @@ export const loginUser = catchAsync(
       : false;
 
     if (!user || !doesPasswordMatch)
-      return next(new AppError('Invalid credentials', 403));
+      return next(new AppError('Invalid credentials', 401));
 
     const { password: _password, ...sanitizedUser } = user;
 
@@ -76,7 +71,7 @@ export const getMe = catchAsync(
   },
 );
 
-export const restrictTo = (...roles: [UserRole]) => {
+export const restrictTo = (...roles: UserRole[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!roles.includes(req.user!.role))
       return next(

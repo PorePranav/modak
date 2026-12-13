@@ -11,7 +11,7 @@ process.on('uncaughtException', (err: Error) => {
 
 const port = process.env.PORT || 3000;
 
-if (process.env.NODE_ENV != 'production') {
+if (require.main === module) {
   const server = app.listen(port, () => {
     console.log(`Modak server is running on http://localhost:${port}`);
   });

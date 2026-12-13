@@ -77,7 +77,7 @@ export const getCart = catchAsync(
     );
 
     res.status(200).json({
-      status: 'sucess',
+      status: 'success',
       data: {
         ...fetchedCart,
         totalCartPrice,

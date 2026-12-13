@@ -4,8 +4,8 @@ export const createAddressSchema = z.object({
   fullName: z
     .string()
     .trim()
-    .min(2, 'Name should be of atleast 2 characters')
-    .max(200, 'Name can be atmost 200 characters'),
+    .min(2, 'Name should be at least 2 characters')
+    .max(200, 'Name can be at most 200 characters'),
   phoneNumber: z
     .string()
     .trim()
@@ -13,23 +13,23 @@ export const createAddressSchema = z.object({
   flatNumber: z
     .string()
     .trim()
-    .min(1, 'Flat number should be of atleast 2 characters')
-    .max(50, 'Flat number can be of atmost 50 characters'),
+    .min(1, 'Flat number is required')
+    .max(50, 'Flat number can be at most 50 characters'),
   buildingName: z
     .string()
     .trim()
-    .min(1, 'Building name should be of atleast 2 characters')
-    .max(50, 'Building name can be of atmost 50 characters'),
+    .min(1, 'Building name is required')
+    .max(50, 'Building name can be at most 50 characters'),
   roadName: z
     .string()
     .trim()
-    .min(1, 'Road name should be of atleast 2 characters')
-    .max(100, 'Road name can be of atmost 100 characters'),
+    .min(1, 'Road name is required')
+    .max(100, 'Road name can be at most 100 characters'),
   area: z
     .string()
     .trim()
-    .min(1, 'Area name should be of atleast 2 characters')
-    .max(50, 'Area can be of atmost 50 characters'),
+    .min(1, 'Area is required')
+    .max(50, 'Area can be at most 50 characters'),
   postalCode: z
     .string()
     .trim()

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
@@ -11,10 +11,23 @@ import { OrderStatus, PaymentStatus } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
 
+const isValidRazorpaySignature = (req: Request): boolean => {
+  const signature = req.headers['x-razorpay-signature'];
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+
+  if (!req.rawBody || typeof signature !== 'string' || !secret) return false;
+
+  const expected = createHmac('sha256', secret).update(req.rawBody).digest();
+  const received = Buffer.from(signature, 'hex');
+
+  return (
+    received.length === expected.length && timingSafeEqual(received, expected)
+  );
+};
+
 export const createOrder = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    // const userId = req.user!.id;
-    const userId = 'cmt4mu3090000vqo4qeym3yq7';
+    const userId = req.user!.id;
     const { addressId } = req.body;
 
     const fetchedCart = await prisma.cart.findUnique({
@@ -118,12 +131,7 @@ export const createOrder = catchAsync(
 
 export const capturedPayment = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const shaSum = createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET!);
-
-    shaSum.update(JSON.stringify(req.body));
-    const digest = shaSum.digest('hex');
-
-    if (digest !== req.headers['x-razorpay-signature'])
+    if (!isValidRazorpaySignature(req))
       return next(
         new AppError('You are unauthorized to perform this action', 401),
       );
@@ -157,12 +165,25 @@ export const capturedPayment = catchAsync(
       });
     }
 
+    const orderedProductIds = (
+      await prisma.orderItem.findMany({
+        where: { orderId: fetchedOrder.id },
+        select: { productId: true },
+      })
+    ).map((item) => item.productId);
+
     await prisma.$transaction([
       prisma.order.update({
         where: { id: fetchedOrder.id },
         data: {
           status: OrderStatus.CONFIRMED,
           paymentStatus: true,
+        },
+      }),
+      prisma.cartItem.deleteMany({
+        where: {
+          cart: { userId: fetchedOrder.userId },
+          productId: { in: orderedProductIds },
         },
       }),
       prisma.payment.create({
@@ -185,13 +206,7 @@ export const capturedPayment = catchAsync(
 
 export const failedPayment = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const shaSum = createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET!);
-
-    shaSum.update(JSON.stringify(req.body));
-
-    const digest = shaSum.digest('hex');
-
-    if (digest !== req.headers['x-razorpay-signature']) {
+    if (!isValidRazorpaySignature(req)) {
       return next(
         new AppError('You are unauthorized to perform this action', 401),
       );
@@ -215,15 +230,16 @@ export const failedPayment = catchAsync(
     });
 
     if (existingPayment) {
-      res.status(200).json({
-        status: 'succss',
+      return res.status(200).json({
+        status: 'success',
       });
     }
 
     await prisma.$transaction([
-      prisma.order.update({
+      prisma.order.updateMany({
         where: {
           id: fetchedOrder.id,
+          paymentStatus: false,
         },
         data: {
           status: OrderStatus.PENDING,
@@ -243,7 +259,7 @@ export const failedPayment = catchAsync(
     ]);
 
     res.status(200).json({
-      status: 'sucess',
+      status: 'success',
     });
   },
 );

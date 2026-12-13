@@ -64,21 +64,21 @@ const errorHandler = (
 
   console.log(err);
 
+  if (prismaError.code === 'P2002') {
+    error = handleDuplicateErrorDB(prismaError);
+  } else if (prismaError.code === 'P2003') {
+    error = handlePrismaForeignKeyError();
+  } else if (prismaError.code === 'P2023') {
+    error = handlePrismaMalformedIdError();
+  } else if (prismaError.name === 'JsonWebTokenError') {
+    error = handleJWTError();
+  } else if (prismaError.name === 'TokenExpiredError') {
+    error = handleExpiredTokenError();
+  }
+
   if (process.env.NODE_ENV === 'development') {
     sendErrorDev(error, res);
   } else {
-    if (prismaError.code === 'P2002') {
-      error = handleDuplicateErrorDB(prismaError);
-    } else if (prismaError.code === 'P2003') {
-      error = handlePrismaForeignKeyError();
-    } else if (prismaError.code === 'P2023') {
-      error = handlePrismaMalformedIdError();
-    } else if (prismaError.name === 'JsonWebTokenError') {
-      error = handleJWTError();
-    } else if (prismaError.name === 'TokenExpiredError') {
-      error = handleExpiredTokenError();
-    }
-
     sendErrorProd(error, res);
   }
 };
