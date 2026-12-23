@@ -23,6 +23,7 @@ model User {
   cart      Cart?
   addresses Address[]
   payments  Payment[]
+  orders    Order[]
 }
 
 model Product {
@@ -30,15 +31,32 @@ model Product {
   name        String
   description String
   imageUrl    String?
-  price       Decimal @db.Decimal(10, 2)
   isActive    Boolean @default(true)
 
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  options   ProductOption[]
+
+  @@index([isActive])
+}
+
+model ProductOption {
+  id        String      @id @default(cuid())
+  productId String
+  label     String
+  unit      ProductUnit
+  amount    Int
+  price     Decimal     @db.Decimal(10, 2)
+  isActive  Boolean     @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product    Product     @relation(fields: [productId], references: [id])
   cartItems  CartItem[]
   orderItems OrderItem[]
 
-  @@index([isActive])
+  @@unique([productId, unit, amount])
 }
 
 model Cart {
@@ -53,20 +71,20 @@ model Cart {
 }
 
 model CartItem {
-  id        String @id @default(cuid())
-  cartId    String
-  productId String
-  quantity  Int
+  id              String @id @default(cuid())
+  cartId          String
+  productOptionId String
+  quantity        Int
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cart          Cart          @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productOption ProductOption @relation(fields: [productOptionId], references: [id], onDelete: Cascade)
 
-  @@unique([cartId, productId])
+  @@unique([cartId, productOptionId])
   @@index([cartId])
-  @@index([productId])
+  @@index([productOptionId])
 }
 
 model Address {
@@ -89,30 +107,61 @@ model Address {
 }
 
 model OrderItem {
-  id         String  @id @default(cuid())
-  orderId    String
-  productId  String
-  quantity   Int
-  unitPrice  Decimal @db.Decimal(10, 2)
-  totalPrice Decimal @db.Decimal(10, 2)
+  id              String  @id @default(cuid())
+  orderId         String
+  productOptionId String
+  productName     String
+  optionLabel     String
+  quantity        Int
+  unitPrice       Decimal @db.Decimal(10, 2)
+  totalPrice      Decimal @db.Decimal(10, 2)
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productOption ProductOption @relation(fields: [productOptionId], references: [id])
+
+  @@index([orderId])
+  @@index([productOptionId])
 }
 
 model Order {
-  id              String      @id @default(cuid())
+  id              String         @id @default(cuid())
   userId          String
-  razorpayOrderId String      @unique
-  addressId       String
+  razorpayOrderId String         @unique
   status          OrderStatus
-  subtotal        Decimal     @db.Decimal(10, 2)
-  deliveryCharge  Decimal     @db.Decimal(10, 2)
-  totalAmount     Decimal     @db.Decimal(10, 2)
-  paymentStatus   Boolean     @default(false)
+  fulfilmentType  FulfilmentType
+  requestedDate   DateTime       @db.Date
+  contactName     String
+  contactPhone    String
+  subtotal        Decimal        @db.Decimal(10, 2)
+  deliveryCharge  Decimal        @db.Decimal(10, 2)
+  totalAmount     Decimal        @db.Decimal(10, 2)
+  paymentStatus   Boolean        @default(false)
 
-  orderItems OrderItem[]
-  payments   Payment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user            User          @relation(fields: [userId], references: [id])
+  deliveryAddress OrderAddress?
+  orderItems      OrderItem[]
+  payments        Payment[]
+
+  @@index([userId, createdAt])
+  @@index([status, requestedDate])
+}
+
+model OrderAddress {
+  id                String  @id @default(cuid())
+  orderId           String  @unique
+  flatNumber        String
+  buildingName      String
+  roadName          String
+  area              String
+  postalCode        String
+  latitude          Decimal @db.Decimal(10, 7)
+  longitude         Decimal @db.Decimal(10, 7)
+  distanceFromStore Decimal @db.Decimal(6, 2)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
 model Payment {
@@ -123,6 +172,8 @@ model Payment {
   amount            Decimal       @db.Decimal(10, 2)
   paymentTime       DateTime
   status            PaymentStatus
+
+  createdAt DateTime @default(now())
 
   user  User  @relation(fields: [userId], references: [id])
   order Order @relation(fields: [orderId], references: [id])
@@ -136,11 +187,25 @@ enum UserRole {
   CUSTOMER
 }
 
+enum ProductUnit {
+  PIECE
+  GRAM
+}
+
+enum FulfilmentType {
+  PICKUP
+  DELIVERY
+}
+
 enum OrderStatus {
   PENDING
   CONFIRMED
+  READY_FOR_PICKUP
+  PICKED_UP
   OUT_FOR_DELIVERY
   DELIVERED
+  CANCELLED
+  REFUNDED
 }
 
 enum PaymentStatus {

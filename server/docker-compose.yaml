@@ -1,0 +1,13 @@
+services:
+  modak-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: modak_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - aurum-db-data:/var/lib/postgresql
+    ports:
+      - '5432:5432'
+volumes:
+  aurum-db-data:

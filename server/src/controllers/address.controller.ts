@@ -3,7 +3,10 @@ import { Request, Response, NextFunction } from 'express';
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
 import { prisma } from '../lib/prisma';
-import { calculateDeliveryDistance } from '../utils/utilFunctions';
+import {
+  calculateDeliveryDistance,
+  checkDeliveryDistance,
+} from '../utils/utilFunctions';
 
 export const createAddress = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -13,6 +16,8 @@ export const createAddress = catchAsync(
       longitude: Number(req.body.longitude),
       latitude: Number(req.body.latitude),
     });
+
+    checkDeliveryDistance(distanceFromStore);
 
     const newAddress = await prisma.address.create({
       data: {
@@ -109,6 +114,8 @@ export const updateAddress = catchAsync(
         latitude,
         longitude,
       });
+
+      checkDeliveryDistance(distanceFromStore);
     }
 
     const updatedAddress = await prisma.address.update({

@@ -8,6 +8,7 @@ import {
   addCartItem,
   clearCart,
   getCart,
+  removeCartItem,
   updateCartItem,
 } from '../controllers/cartItem.controller';
 import {
@@ -19,11 +20,13 @@ const router = Router();
 
 router.use(protectRoute, restrictTo(UserRole.CUSTOMER));
 
-router.patch(
-  '/item/:cartItemId',
-  validateRequest(updateCartItemSchema),
-  updateCartItem,
-);
+router
+  .route('/item/:cartItemId')
+  .patch(validateRequest(updateCartItemSchema), updateCartItem)
+  .delete(
+    validateRequest({ params: updateCartItemSchema.params }),
+    removeCartItem,
+  );
 
 router
   .route('/')

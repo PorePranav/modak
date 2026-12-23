@@ -2,15 +2,18 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import type { ZodType } from 'zod';
 
+import {
+  DELIVERY_FEE_PER_KM,
+  DELIVERY_FEE_TIERS,
+  MAX_DELIVERY_DISTANCE_KM,
+  MIN_LEAD_DAYS,
+  ROUTING_TIMEOUT_MS,
+  STORE_LOCATION,
+} from '../config/store.config';
 import AppError from './AppError';
 import catchAsync from './catchAsync';
 import { Coordinates, OsrmResponse } from '../types/customTypes';
 import Razorpay from 'razorpay';
-
-const STORE_LOCATION = {
-  latitude: 18.4828333,
-  longitude: 73.8275556,
-} as const;
 
 type Schema = {
   body?: ZodType;
@@ -109,27 +112,60 @@ export const calculateDeliveryDistance = async (
     `${userLocation.longitude},${userLocation.latitude}` +
     `?overview=false`;
 
-  const response = await fetch(url);
+  let data: OsrmResponse;
 
-  if (!response.ok) {
-    throw new Error(`OSRM API Error: ${response.status}`);
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(ROUTING_TIMEOUT_MS),
+    });
+
+    data = (await response.json()) as OsrmResponse;
+  } catch (err) {
+    console.error('Delivery distance lookup failed', err);
+
+    throw new AppError(
+      'We could not check the delivery distance. Please try again',
+      503,
+    );
   }
 
-  const data = (await response.json()) as OsrmResponse;
+  if (data.code === 'NoRoute' || data.code === 'NoSegment')
+    throw new AppError('We cannot reach this address by road', 400);
 
   if (data.code !== 'Ok' || !data.routes?.length)
-    throw new Error('No driving data found');
+    throw new AppError(
+      'We could not check the delivery distance. Please try again',
+      503,
+    );
 
   return data.routes[0].distance / 1000;
 };
 
+export const checkDeliveryDistance = (deliveryDistance: number) => {
+  if (deliveryDistance > MAX_DELIVERY_DISTANCE_KM)
+    throw new AppError(
+      `We deliver up to ${MAX_DELIVERY_DISTANCE_KM} km from our outlet. This address is ${deliveryDistance.toFixed(1)} km away`,
+      400,
+    );
+};
+
 export const calculateDeliveryRate = (deliveryDistance: number) => {
-  if (deliveryDistance <= 2) return 50;
-  if (deliveryDistance <= 5) return 65;
-  if (deliveryDistance <= 7) return 90;
-  if (deliveryDistance <= 10) return 120;
-  if (deliveryDistance <= 15) return 160;
-  return Math.ceil(deliveryDistance) * 10;
+  const tier = DELIVERY_FEE_TIERS.find(
+    ({ upToKm }) => deliveryDistance <= upToKm,
+  );
+
+  return tier ? tier.fee : Math.ceil(deliveryDistance) * DELIVERY_FEE_PER_KM;
+};
+
+export const getEarliestOrderDate = (now = new Date()): Date => {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+  }).format(now);
+
+  const earliestDate = new Date(today);
+  earliestDate.setUTCDate(earliestDate.getUTCDate() + MIN_LEAD_DAYS);
+
+  return earliestDate;
 };
 
 export const getRazorpayInstance = () => {

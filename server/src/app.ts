@@ -11,6 +11,7 @@ import addressRouter from './routers/address.routes';
 import adminRouter from './routers/admin.routes';
 import authRouter from './routers/auth.routes';
 import cartRouter from './routers/cartItems.routes';
+import orderRouter from './routers/order.routes';
 import paymentRouter from './routers/payment.routes';
 import productRouter from './routers/product.routes';
 
@@ -40,6 +41,7 @@ app.use('/api/v1/addresses', addressRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/cart', cartRouter);
+app.use('/api/v1/orders', orderRouter);
 app.use('/api/v1/payments', paymentRouter);
 app.use('/api/v1/products', productRouter);
 

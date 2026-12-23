@@ -1,5 +1,30 @@
 import z from 'zod';
 
+import { ProductUnit } from '../generated/prisma/enums';
+
+export const createProductOptionSchema = z.object({
+  label: z
+    .string('Please provide a valid option label')
+    .trim()
+    .min(1, 'Option label is required')
+    .max(50, 'Option label can be at most 50 characters'),
+  unit: z.enum(ProductUnit, 'Unit must be PIECE or GRAM'),
+  amount: z
+    .number('Amount should be a number')
+    .int('Amount should be a whole number')
+    .positive('Amount should be greater than 0'),
+  price: z
+    .number('Price should be a number')
+    .positive('Price should be greater than Rs. 0')
+    .multipleOf(0.01, 'Price can have at most 2 decimal places'),
+});
+
+// Unit and amount stay fixed: past orders point at the option
+export const updateProductOptionSchema = createProductOptionSchema
+  .pick({ label: true, price: true })
+  .partial()
+  .extend({ isActive: z.boolean().optional() });
+
 export const createProductSchema = z.object({
   name: z
     .string('Please provide a valid name')
@@ -11,16 +36,16 @@ export const createProductSchema = z.object({
     .trim()
     .min(2, 'Product description should be at least 2 characters')
     .max(250, 'Product description can be at most 250 characters'),
-  price: z
-    .number('Price should be a number')
-    .positive('Price should be greater than Rs. 0')
-    .multipleOf(0.01, 'Price can have at most 2 decimal places'),
   imageUrl: z
     .url('Please provide a valid image URL')
     .optional()
     .or(z.literal('')),
+  options: z
+    .array(createProductOptionSchema, 'Please provide the product options')
+    .min(1, 'Add at least one option'),
 });
 
 export const updateProductSchema = createProductSchema
+  .omit({ options: true })
   .partial()
   .extend({ isActive: z.boolean().optional() });

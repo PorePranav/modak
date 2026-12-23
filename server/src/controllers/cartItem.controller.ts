@@ -2,13 +2,14 @@ import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
+import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
 
 export const addCartItem = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const userId = req.user!.id;
 
-    const { productId, quantity } = req.body;
+    const { productOptionId, quantity } = req.body;
 
     const fetchedCart = await prisma.cart.findUnique({
       where: { userId },
@@ -16,16 +17,27 @@ export const addCartItem = catchAsync(
 
     if (!fetchedCart) return next(new AppError(`Cart not found`, 404));
 
+    const fetchedOption = await prisma.productOption.findFirst({
+      where: {
+        id: productOptionId,
+        isActive: true,
+        product: { isActive: true },
+      },
+    });
+
+    if (!fetchedOption)
+      return next(new AppError('This product is not available', 404));
+
     const newCartItem = await prisma.cartItem.upsert({
       where: {
-        cartId_productId: {
+        cartId_productOptionId: {
           cartId: fetchedCart.id,
-          productId,
+          productOptionId,
         },
       },
       create: {
         cartId: fetchedCart.id,
-        productId,
+        productOptionId,
         quantity,
       },
       update: {
@@ -54,14 +66,21 @@ export const getCart = catchAsync(
           select: {
             id: true,
             quantity: true,
-            product: {
+            productOption: {
               select: {
                 id: true,
-                name: true,
-                description: true,
-                imageUrl: true,
+                label: true,
                 price: true,
                 isActive: true,
+                product: {
+                  select: {
+                    id: true,
+                    name: true,
+                    description: true,
+                    imageUrl: true,
+                    isActive: true,
+                  },
+                },
               },
             },
           },
@@ -71,10 +90,12 @@ export const getCart = catchAsync(
 
     if (!fetchedCart) return next(new AppError('Cart not found', 404));
 
-    const totalCartPrice = fetchedCart.items.reduce(
-      (total, item) => total + item.product.price.toNumber() * item.quantity,
-      0,
-    );
+    const totalCartPrice = fetchedCart.items
+      .reduce(
+        (total, item) => total.add(item.productOption.price.mul(item.quantity)),
+        new Prisma.Decimal(0),
+      )
+      .toNumber();
 
     res.status(200).json({
       status: 'success',
@@ -121,6 +142,24 @@ export const updateCartItem = catchAsync(
     res.status(200).json({
       status: 'success',
       data: updatedCartItem,
+    });
+  },
+);
+
+export const removeCartItem = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const userId = req.user!.id;
+    const cartItemId = req.params.cartItemId as string;
+
+    const removedItem = await prisma.cartItem.deleteMany({
+      where: { id: cartItemId, cart: { userId } },
+    });
+
+    if (removedItem.count === 0)
+      return next(new AppError('Cart item not found', 404));
+
+    res.status(200).json({
+      status: 'success',
     });
   },
 );

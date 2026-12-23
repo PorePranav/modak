@@ -15,6 +15,15 @@ export type PrismaError = {
   name?: string;
 };
 
+export interface RazorpayPayment {
+  id: string;
+  order_id: string;
+  amount: number | string;
+  currency: string;
+  status: string;
+  created_at: number;
+}
+
 export interface Coordinates {
   latitude: number;
   longitude: number;
