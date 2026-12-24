@@ -8,10 +8,12 @@ import {
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
 import { calculateGst, sumGst } from '../utils/gstUtils';
+import { checkStoreAcceptsOrder } from '../utils/storeUtils';
 import {
   getDeliveryCharge,
   getEarliestOrderDate,
   getRazorpayInstance,
+  toDateOnly,
 } from '../utils/utilFunctions';
 import {
   FulfilmentType,
@@ -238,10 +240,12 @@ export const createOrder = catchAsync(
     if (requestedDate < earliestDate)
       return next(
         new AppError(
-          `Please choose ${earliestDate.toISOString().slice(0, 10)} or a later date`,
+          `Please choose ${toDateOnly(earliestDate)} or a later date`,
           400,
         ),
       );
+
+    await checkStoreAcceptsOrder(requestedDate);
 
     const fetchedCart = await prisma.cart.findUnique({
       where: {

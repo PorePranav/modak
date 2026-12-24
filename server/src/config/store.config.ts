@@ -17,5 +17,7 @@ export const DELIVERY_FEE_TIERS = [
 
 export const DELIVERY_FEE_PER_KM = 10;
 
+export const DASHBOARD_DAYS_AHEAD = 14;
+
 export const PENDING_ORDER_EXPIRY_MINUTES = 60;
 export const PENDING_ORDER_BATCH_SIZE = 20;

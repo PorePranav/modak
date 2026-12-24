@@ -33,6 +33,13 @@ const handleDuplicateErrorDB = (err: PrismaError) => {
     return new AppError('Account with this email already exists', 409);
   }
 
+  if (err.meta?.target?.includes('amount')) {
+    return new AppError(
+      'This product already has a size with this amount',
+      409,
+    );
+  }
+
   return new AppError('Resource with these values already exists', 409);
 };
 

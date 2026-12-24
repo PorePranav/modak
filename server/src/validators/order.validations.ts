@@ -1,6 +1,6 @@
 import z from 'zod';
 
-import { OrderStatus } from '../generated/prisma/enums';
+import { FulfilmentType, OrderStatus } from '../generated/prisma/enums';
 
 export const updateOrderStatusSchema = z.object({
   status: z.enum(OrderStatus, 'Invalid order status'),
@@ -13,4 +13,22 @@ export const listOrdersQuerySchema = z.object({
   requestedDate: z.iso
     .date('Requested date must be in YYYY-MM-DD format')
     .optional(),
+});
+
+export const listOrdersAdminQuerySchema = listOrdersQuerySchema.extend({
+  status: z
+    .enum({ ...OrderStatus, OPEN: 'OPEN' }, 'Invalid order status')
+    .optional(),
+  fulfilmentType: z
+    .enum(FulfilmentType, 'Fulfilment type must be PICKUP or DELIVERY')
+    .optional(),
+  search: z
+    .string('Invalid search')
+    .trim()
+    .max(100, 'Search can be at most 100 characters')
+    .default(''),
+});
+
+export const prepListQuerySchema = z.object({
+  date: z.iso.date('Date must be in YYYY-MM-DD format'),
 });

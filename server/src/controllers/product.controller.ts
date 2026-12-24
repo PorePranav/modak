@@ -61,7 +61,8 @@ const listProducts = async (
 
 export const createProduct = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { name, description, imageUrl, gstRate, hsnCode, options } = req.body;
+    const { name, description, imageUrl, gstRate, hsnCode, isActive, options } =
+      req.body;
 
     const newProduct = await prisma.product.create({
       data: {
@@ -70,6 +71,7 @@ export const createProduct = catchAsync(
         imageUrl: imageUrl || null,
         gstRate,
         hsnCode,
+        isActive,
         options: { create: options },
       },
       include: productInclude,
@@ -123,7 +125,7 @@ export const getProductById = catchAsync(
 export const getAllProductsAdmin = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const { products, total, page, limit } = await listProducts(
-      {},
+      { options: { some: {} } },
       req.query,
       productInclude,
     );

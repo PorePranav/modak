@@ -175,12 +175,13 @@ export const getDeliveryCharge = (deliveryDistance: number) => {
   return calculateDeliveryRate(deliveryDistance);
 };
 
-export const getEarliestOrderDate = (now = new Date()): Date => {
-  const today = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-  }).format(now);
+export const toDateOnly = (date: Date) => date.toISOString().slice(0, 10);
 
-  const earliestDate = new Date(today);
+export const getTodayInIndia = (now = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+
+export const getEarliestOrderDate = (now = new Date()): Date => {
+  const earliestDate = new Date(getTodayInIndia(now));
   earliestDate.setUTCDate(earliestDate.getUTCDate() + MIN_LEAD_DAYS);
 
   return earliestDate;

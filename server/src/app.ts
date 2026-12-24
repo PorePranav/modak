@@ -16,6 +16,7 @@ import cartRouter from './routers/cartItems.routes';
 import orderRouter from './routers/order.routes';
 import paymentRouter from './routers/payment.routes';
 import productRouter from './routers/product.routes';
+import storeRouter from './routers/store.routes';
 
 const app = express();
 
@@ -49,6 +50,7 @@ app.use('/api/v1/cart', cartRouter);
 app.use('/api/v1/orders', orderRouter);
 app.use('/api/v1/payments', paymentRouter);
 app.use('/api/v1/products', productRouter);
+app.use('/api/v1/store', storeRouter);
 
 app.all('/{*splat}', (req: Request, res: Response, next: NextFunction) => {
   return next(

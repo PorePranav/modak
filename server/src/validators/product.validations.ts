@@ -55,6 +55,7 @@ export const createProductSchema = z.object({
         .regex(/^(\d{4}|\d{6}|\d{8})$/, 'HSN code must be 4, 6 or 8 digits'),
     )
     .optional(),
+  isActive: z.boolean('Visibility should be true or false').optional(),
   options: z
     .array(createProductOptionSchema, 'Please provide the product options')
     .min(1, 'Add at least one option'),
@@ -62,8 +63,7 @@ export const createProductSchema = z.object({
 
 export const updateProductSchema = createProductSchema
   .omit({ options: true })
-  .partial()
-  .extend({ isActive: z.boolean().optional() });
+  .partial();
 
 export const listProductsQuerySchema = z.object({
   page: z.coerce.number('Invalid page').int().positive().default(1),

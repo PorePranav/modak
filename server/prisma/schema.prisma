@@ -195,6 +195,21 @@ model Payment {
   @@index([orderId])
 }
 
+model StoreSettings {
+  id           String  @id @default("store")
+  isPaused     Boolean @default(false)
+  pauseMessage String?
+
+  updatedAt DateTime @updatedAt
+}
+
+model BlockedDate {
+  date   DateTime @id @db.Date
+  reason String?
+
+  createdAt DateTime @default(now())
+}
+
 model RateLimit {
   key       String   @id
   hits      Int

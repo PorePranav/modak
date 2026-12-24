@@ -67,6 +67,7 @@ export const getMe = catchAsync(
         id: true,
         name: true,
         email: true,
+        role: true,
       },
     });
 
