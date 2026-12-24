@@ -133,6 +133,7 @@ model Order {
   id                   String         @id @default(cuid())
   userId               String
   razorpayOrderId      String         @unique
+  checkoutKey          String?        @unique
   status               OrderStatus
   fulfilmentType       FulfilmentType
   requestedDate        DateTime       @db.Date
@@ -192,6 +193,14 @@ model Payment {
 
   @@index([userId])
   @@index([orderId])
+}
+
+model RateLimit {
+  key       String   @id
+  hits      Int
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
 }
 
 enum UserRole {

@@ -2,8 +2,10 @@ import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
+import { parseQuery } from '../utils/utilFunctions';
 import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
+import { listProductsQuerySchema } from '../validators/product.validations';
 
 const productInclude = {
   options: { orderBy: { amount: 'asc' } },
@@ -17,6 +19,45 @@ const availableProductWhere = {
   isActive: true,
   options: { some: { isActive: true } },
 } satisfies Prisma.ProductWhereInput;
+
+const getSearchFilter = (search: string): Prisma.ProductWhereInput => ({
+  AND: search
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      const matchesWord = { contains: word, mode: 'insensitive' } as const;
+
+      return {
+        OR: [
+          { name: matchesWord },
+          { description: matchesWord },
+          { options: { some: { isActive: true, label: matchesWord } } },
+        ],
+      };
+    }),
+});
+
+const listProducts = async (
+  where: Prisma.ProductWhereInput,
+  query: unknown,
+  include: Prisma.ProductInclude,
+) => {
+  const { page, limit, search } = parseQuery(listProductsQuerySchema, query);
+  const filter = { ...where, ...getSearchFilter(search) };
+
+  const [products, total] = await prisma.$transaction([
+    prisma.product.findMany({
+      where: filter,
+      include,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.product.count({ where: filter }),
+  ]);
+
+  return { products, total, page, limit };
+};
 
 export const createProduct = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -43,16 +84,19 @@ export const createProduct = catchAsync(
 
 export const getAllProducts = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const allProducts = await prisma.product.findMany({
-      where: availableProductWhere,
-      orderBy: { createdAt: 'desc' },
-      include: availableProductInclude,
-    });
+    const { products, total, page, limit } = await listProducts(
+      availableProductWhere,
+      req.query,
+      availableProductInclude,
+    );
 
     res.status(200).json({
       status: 'success',
-      length: allProducts.length,
-      data: allProducts,
+      length: products.length,
+      total,
+      page,
+      limit,
+      data: products,
     });
   },
 );
@@ -78,15 +122,19 @@ export const getProductById = catchAsync(
 
 export const getAllProductsAdmin = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const allProducts = await prisma.product.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: productInclude,
-    });
+    const { products, total, page, limit } = await listProducts(
+      {},
+      req.query,
+      productInclude,
+    );
 
     res.status(200).json({
       status: 'success',
-      length: allProducts.length,
-      data: allProducts,
+      length: products.length,
+      total,
+      page,
+      limit,
+      data: products,
     });
   },
 );

@@ -1,0 +1,27 @@
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+
+import ErrorMessage from './ErrorMessage';
+import { useUser } from '../features/authentication/useUser';
+import PageLayout from '../styles/PageLayout';
+
+const ProtectedRoute = () => {
+  const { isPending, user, error, refetch } = useUser();
+  const { pathname, search } = useLocation();
+
+  if (error)
+    return (
+      <PageLayout>
+        <ErrorMessage message={error.message} onRetry={refetch} />
+      </PageLayout>
+    );
+
+  if (!isPending && !user) {
+    return (
+      <Navigate to="/login" replace state={{ from: `${pathname}${search}` }} />
+    );
+  }
+
+  return <Outlet />;
+};
+
+export default ProtectedRoute;

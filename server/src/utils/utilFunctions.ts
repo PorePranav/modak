@@ -75,6 +75,18 @@ const formatZodIssue = (
   }
 };
 
+export const parseQuery = <T extends ZodType>(schema: T, query: unknown) => {
+  const result = schema.safeParse(query);
+
+  if (!result.success)
+    throw new AppError(
+      result.error.issues.map((issue) => issue.message).join(', '),
+      400,
+    );
+
+  return result.data;
+};
+
 export const validateRequest = (schema: Schema) => {
   return catchAsync(async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -155,6 +167,12 @@ export const calculateDeliveryRate = (deliveryDistance: number) => {
   );
 
   return tier ? tier.fee : Math.ceil(deliveryDistance) * DELIVERY_FEE_PER_KM;
+};
+
+export const getDeliveryCharge = (deliveryDistance: number) => {
+  checkDeliveryDistance(deliveryDistance);
+
+  return calculateDeliveryRate(deliveryDistance);
 };
 
 export const getEarliestOrderDate = (now = new Date()): Date => {

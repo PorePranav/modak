@@ -1,3 +1,202 @@
 export type Props = {
   children: React.ReactNode;
 };
+
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+};
+
+export type LoginPayload = {
+  email: string;
+  password: string;
+};
+
+export type SignupPayload = LoginPayload & {
+  name: string;
+  confirmPassword: string;
+};
+
+export type ProductUnit = 'PIECE' | 'GRAM';
+
+export type ProductOption = {
+  id: string;
+  productId: string;
+  label: string;
+  unit: ProductUnit;
+  amount: number;
+  price: string;
+};
+
+export type Product = {
+  id: string;
+  name: string;
+  description: string;
+  imageUrl: string | null;
+  gstRate: string;
+  options: ProductOption[];
+};
+
+export type ProductParams = {
+  page: number;
+  limit: number;
+  search?: string;
+};
+
+export type ProductPage = {
+  products: Product[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+export type CartItem = {
+  id: string;
+  quantity: number;
+  productOption: {
+    id: string;
+    label: string;
+    price: string;
+    isActive: boolean;
+    product: {
+      id: string;
+      name: string;
+      description: string;
+      imageUrl: string | null;
+      isActive: boolean;
+    };
+  };
+};
+
+export type Cart = {
+  id: string;
+  items: CartItem[];
+  totalCartPrice: number;
+  taxableValue: number;
+  cgstAmount: number;
+  sgstAmount: number;
+};
+
+export type AddCartItemPayload = {
+  productOptionId: string;
+  quantity: number;
+};
+
+export type UpdateCartItemPayload = {
+  cartItemId: string;
+  quantity: number;
+};
+
+export type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
+
+export type AddressPayload = Coordinates & {
+  fullName: string;
+  phoneNumber: string;
+  flatNumber: string;
+  buildingName: string;
+  roadName: string;
+  area: string;
+  postalCode: string;
+};
+
+export type Address = Omit<AddressPayload, 'latitude' | 'longitude'> & {
+  id: string;
+  latitude: string;
+  longitude: string;
+  distanceFromStore: string;
+};
+
+export type UpdateAddressPayload = {
+  addressId: string;
+  newAddressData: Partial<AddressPayload>;
+};
+
+export type DeliveryFee = {
+  addressId: string;
+  distanceFromStore: number;
+  deliveryCharge: number;
+};
+
+export type FulfilmentType = 'PICKUP' | 'DELIVERY';
+
+export type CreateOrderPayload =
+  | {
+      fulfilmentType: 'PICKUP';
+      requestedDate: string;
+      contactName: string;
+      contactPhone: string;
+    }
+  | {
+      fulfilmentType: 'DELIVERY';
+      requestedDate: string;
+      addressId: string;
+    };
+
+export type CreatedOrder = {
+  orderId: string;
+  razorpayOrderId: string;
+  amount: number;
+  currency: string;
+};
+
+export type VerifyPaymentPayload = {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+};
+
+export type OrderStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'READY_FOR_PICKUP'
+  | 'PICKED_UP'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'CANCELLED'
+  | 'REFUNDED';
+
+export type OrderItem = {
+  id: string;
+  productName: string;
+  optionLabel: string;
+  quantity: number;
+  unitPrice: string;
+  totalPrice: string;
+  gstRate: string | null;
+  productOption: { product: { id: string; imageUrl: string | null } };
+};
+
+export type OrderAddress = Pick<
+  Address,
+  'flatNumber' | 'buildingName' | 'roadName' | 'area' | 'postalCode'
+>;
+
+export type Order = {
+  id: string;
+  status: OrderStatus;
+  fulfilmentType: FulfilmentType;
+  requestedDate: string;
+  contactName: string;
+  contactPhone: string;
+  subtotal: string;
+  deliveryCharge: string;
+  totalAmount: string;
+  taxableValue: string | null;
+  cgstAmount: string | null;
+  sgstAmount: string | null;
+  paymentStatus: boolean;
+  createdAt: string;
+  deliveryAddress: OrderAddress | null;
+  orderItems: OrderItem[];
+};
+
+export type OrderPage = {
+  orders: Order[];
+  total: number;
+  page: number;
+  limit: number;
+};

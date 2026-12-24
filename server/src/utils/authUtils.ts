@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction, CookieOptions } from 'express';
 import jwt from 'jsonwebtoken';
 
+import { IS_PRODUCTION } from '../config/env.config';
 import AppError from './AppError';
 import catchAsync from './catchAsync';
 import { CustomJwtPayload, SafeUser } from '../types/customTypes';
@@ -15,23 +16,32 @@ const signToken = (user: SafeUser) => {
   });
 };
 
+const getCookieOptions = (): CookieOptions => {
+  return {
+    httpOnly: true,
+    secure: IS_PRODUCTION,
+    sameSite: IS_PRODUCTION ? 'strict' : 'lax',
+    path: '/',
+  };
+};
+
+export const clearTokenCookie = (res: Response) => {
+  res.clearCookie('jwt', getCookieOptions());
+};
+
 export const createSendToken = (
   user: SafeUser,
   statusCode: number,
   res: Response,
 ) => {
   const token = signToken(user);
-  const isProduction = process.env.NODE_ENV === 'production';
 
   const cookieOptions: CookieOptions = {
     expires: new Date(
       Date.now() +
         (Number(process.env.JWT_COOKIE_EXPIRES_IN) || 90) * 24 * 60 * 60 * 1000,
     ),
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    path: '/',
+    ...getCookieOptions(),
   };
 
   const {

@@ -9,8 +9,7 @@ import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
 import { calculateGst, sumGst } from '../utils/gstUtils';
 import {
-  calculateDeliveryRate,
-  checkDeliveryDistance,
+  getDeliveryCharge,
   getEarliestOrderDate,
   getRazorpayInstance,
 } from '../utils/utilFunctions';
@@ -100,11 +99,22 @@ const recordCapturedPayment = async (
       update: paymentData,
     });
 
-    if (!isExpectedAmount) return;
+    if (!isExpectedAmount) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: { checkoutKey: null },
+      });
+
+      return;
+    }
 
     const confirmedOrder = await tx.order.updateMany({
       where: { id: order.id, paymentStatus: false },
-      data: { status: OrderStatus.CONFIRMED, paymentStatus: true },
+      data: {
+        status: OrderStatus.CONFIRMED,
+        paymentStatus: true,
+        checkoutKey: null,
+      },
     });
 
     if (confirmedOrder.count === 0) return;
@@ -125,6 +135,42 @@ const recordCapturedPayment = async (
   return isExpectedAmount;
 };
 
+const fetchOrderPayments = async (order: Order) => {
+  const { items: payments } = await getRazorpayInstance().orders.fetchPayments(
+    order.razorpayOrderId,
+  );
+
+  return {
+    capturedPayment: payments.find(({ status }) => status === 'captured'),
+    isAuthorized: payments.some(({ status }) => status === 'authorized'),
+  };
+};
+
+const checkOrderIsUnpaid = async (order: Order) => {
+  const { capturedPayment, isAuthorized } = await fetchOrderPayments(order);
+
+  if (capturedPayment) {
+    await recordCapturedPayment(order, capturedPayment);
+
+    throw new AppError(
+      'You have already paid for this order. Please check your orders',
+      409,
+    );
+  }
+
+  if (isAuthorized)
+    throw new AppError(
+      'Your earlier payment is still being processed. Please check your orders in a few minutes',
+      409,
+    );
+};
+
+const isUniqueConstraintError = (err: unknown) =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
+
+const getCheckoutKey = (checkout: unknown) =>
+  createHash('sha256').update(JSON.stringify(checkout)).digest('hex');
+
 const getFulfilmentDetails = async (
   userId: string,
   input: CreateOrderInput,
@@ -142,13 +188,11 @@ const getFulfilmentDetails = async (
 
   if (!address) return null;
 
-  checkDeliveryDistance(address.distanceFromStore.toNumber());
-
   return {
     contactName: address.fullName,
     contactPhone: address.phoneNumber,
     deliveryCharge: new Prisma.Decimal(
-      calculateDeliveryRate(address.distanceFromStore.toNumber()),
+      getDeliveryCharge(address.distanceFromStore.toNumber()),
     ),
     deliveryAddress: {
       create: {
@@ -163,6 +207,24 @@ const getFulfilmentDetails = async (
       },
     },
   };
+};
+
+const sendCreatedOrder = (order: Order, res: Response) => {
+  res.status(200).json({
+    status: 'success',
+    data: {
+      orderId: order.id,
+      razorpayOrderId: order.razorpayOrderId,
+      amount: order.totalAmount.mul(100).toNumber(),
+      currency: 'INR',
+      subtotal: order.subtotal,
+      deliveryCharge: order.deliveryCharge,
+      totalAmount: order.totalAmount,
+      taxableValue: order.taxableValue,
+      cgstAmount: order.cgstAmount,
+      sgstAmount: order.sgstAmount,
+    },
+  });
 };
 
 export const createOrder = catchAsync(
@@ -190,6 +252,7 @@ export const createOrder = catchAsync(
           include: {
             productOption: { include: { product: true } },
           },
+          orderBy: { productOptionId: 'asc' },
         },
       },
     });
@@ -251,16 +314,35 @@ export const createOrder = catchAsync(
     );
     const gstBreakup = sumGst([...orderItems, deliveryGst]);
 
+    const checkoutKey = getCheckoutKey({
+      userId,
+      requestedDate,
+      fulfilmentType: input.fulfilmentType,
+      fulfilmentDetails,
+      orderItems,
+    });
+
+    const unpaidOrder = await prisma.order.findUnique({
+      where: { checkoutKey },
+    });
+
+    if (unpaidOrder) {
+      await checkOrderIsUnpaid(unpaidOrder);
+
+      return sendCreatedOrder(unpaidOrder, res);
+    }
+
     const razorpayOrder = await getRazorpayInstance().orders.create({
       amount: totalAmount.mul(100).toNumber(),
       currency: 'INR',
     });
 
-    const dbOrder = await prisma.$transaction(async (tx) => {
-      const order = await tx.order.create({
+    try {
+      const newOrder = await prisma.order.create({
         data: {
           userId,
           razorpayOrderId: razorpayOrder.id,
+          checkoutKey,
           fulfilmentType: input.fulfilmentType,
           requestedDate,
           status: OrderStatus.PENDING,
@@ -274,25 +356,20 @@ export const createOrder = catchAsync(
           ...fulfilmentDetails,
           orderItems: { create: orderItems },
         },
-        include: { orderItems: true },
       });
 
-      return order;
-    });
+      sendCreatedOrder(newOrder, res);
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
 
-    res.status(200).json({
-      status: 'success',
-      data: {
-        orderId: dbOrder.id,
-        razorpayOrderId: razorpayOrder.id,
-        amount: razorpayOrder.amount,
-        currency: razorpayOrder.currency,
-        subtotal,
-        deliveryCharge: fulfilmentDetails.deliveryCharge,
-        totalAmount,
-        ...gstBreakup,
-      },
-    });
+      const sameOrder = await prisma.order.findUnique({
+        where: { checkoutKey },
+      });
+
+      if (!sameOrder) throw err;
+
+      sendCreatedOrder(sameOrder, res);
+    }
   },
 );
 
@@ -432,11 +509,7 @@ const isValidCronRequest = (req: Request): boolean => {
 const settlePendingOrder = async (
   order: Order,
 ): Promise<'expired' | 'confirmed' | 'skipped'> => {
-  const { items: payments } = await getRazorpayInstance().orders.fetchPayments(
-    order.razorpayOrderId,
-  );
-
-  const capturedPayment = payments.find(({ status }) => status === 'captured');
+  const { capturedPayment, isAuthorized } = await fetchOrderPayments(order);
 
   if (capturedPayment) {
     const isExpectedAmount = await recordCapturedPayment(
@@ -447,11 +520,11 @@ const settlePendingOrder = async (
     return isExpectedAmount ? 'confirmed' : 'skipped';
   }
 
-  if (payments.some(({ status }) => status === 'authorized')) return 'skipped';
+  if (isAuthorized) return 'skipped';
 
   const expiredOrder = await prisma.order.updateMany({
     where: { id: order.id, status: OrderStatus.PENDING, paymentStatus: false },
-    data: { status: OrderStatus.CANCELLED },
+    data: { status: OrderStatus.CANCELLED, checkoutKey: null },
   });
 
   return expiredOrder.count === 1 ? 'expired' : 'skipped';
@@ -475,6 +548,10 @@ export const expirePendingOrders = catchAsync(
       },
       orderBy: { createdAt: 'asc' },
       take: PENDING_ORDER_BATCH_SIZE,
+    });
+
+    await prisma.rateLimit.deleteMany({
+      where: { expiresAt: { lt: new Date() } },
     });
 
     const counts = { expired: 0, confirmed: 0, skipped: 0 };

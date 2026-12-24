@@ -17,6 +17,7 @@ const products = [
     id: 'modak',
     name: 'Modak',
     description: 'Modak, made to order.',
+    imageUrl: '/modak.png',
     options: [
       {
         id: 'modakbox6',
@@ -152,6 +153,11 @@ const seedProducts = async (prisma: PrismaClient) => {
       where: { id: product.id },
       update: {},
       create: product,
+    });
+
+    await prisma.product.updateMany({
+      where: { id: product.id, imageUrl: null },
+      data: { imageUrl: product.imageUrl },
     });
 
     for (const option of options) {

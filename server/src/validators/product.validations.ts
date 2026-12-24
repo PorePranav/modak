@@ -64,3 +64,13 @@ export const updateProductSchema = createProductSchema
   .omit({ options: true })
   .partial()
   .extend({ isActive: z.boolean().optional() });
+
+export const listProductsQuerySchema = z.object({
+  page: z.coerce.number('Invalid page').int().positive().default(1),
+  limit: z.coerce.number('Invalid limit').int().positive().max(100).default(12),
+  search: z
+    .string('Invalid search')
+    .trim()
+    .max(100, 'Search can be at most 100 characters')
+    .default(''),
+});

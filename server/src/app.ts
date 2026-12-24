@@ -4,8 +4,10 @@ import express, { Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 
+import { IS_PRODUCTION } from './config/env.config';
 import globalErrorHandler from './controllers/error.controller';
 import AppError from './utils/AppError';
+import { apiLimiter } from './utils/rateLimiters';
 
 import addressRouter from './routers/address.routes';
 import adminRouter from './routers/admin.routes';
@@ -17,6 +19,8 @@ import productRouter from './routers/product.routes';
 
 const app = express();
 
+if (IS_PRODUCTION) app.set('trust proxy', 1);
+
 app.use(helmet());
 const allowedOrigins = (
   process.env.CORS_ORIGINS || 'http://127.0.0.1:5500,http://localhost:5173'
@@ -26,6 +30,7 @@ const allowedOrigins = (
   .filter(Boolean);
 
 app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(apiLimiter);
 
 app.use(
   express.json({

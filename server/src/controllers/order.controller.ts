@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodError } from 'zod';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
+import { parseQuery } from '../utils/utilFunctions';
 import { FulfilmentType, OrderStatus } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
@@ -53,24 +53,15 @@ const nextStatuses: Record<
   },
 };
 
-const parseListQuery = (query: unknown) => {
-  const result = listOrdersQuerySchema.safeParse(query);
-
-  if (!result.success)
-    throw new AppError(
-      (result.error as ZodError).issues.map((i) => i.message).join(', '),
-      400,
-    );
-
-  return result.data;
-};
-
 const listOrders = async (
   where: Prisma.OrderWhereInput,
   query: unknown,
   include: Prisma.OrderInclude,
 ) => {
-  const { page, limit, status, requestedDate } = parseListQuery(query);
+  const { page, limit, status, requestedDate } = parseQuery(
+    listOrdersQuerySchema,
+    query,
+  );
   const filter: Prisma.OrderWhereInput = {
     ...where,
     ...(status ? { status } : { paymentStatus: true }),
@@ -81,7 +72,7 @@ const listOrders = async (
     prisma.order.findMany({
       where: filter,
       include,
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip: (page - 1) * limit,
       take: limit,
     }),

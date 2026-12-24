@@ -1,5 +1,30 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,200..1000;1,6..12,200..1000&display=swap');
 @import 'tailwindcss';
+
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/nunito-sans.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito Sans Arial Fallback';
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 100%;
+  ascent-override: 101.1%;
+  descent-override: 35.3%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Nunito Sans Roboto Fallback';
+  src: local('Roboto');
+  size-adjust: 103%;
+  ascent-override: 98.2%;
+  descent-override: 34.3%;
+  line-gap-override: 0%;
+}
 
 @theme {
   /* BRAND */
@@ -28,5 +53,57 @@
   --color-warning: #e2a84d;
 
   /* TYPOGRAPHY */
-  --font-sans: 'Nunito Sans', sans-serif;
+  --font-sans:
+    'Nunito Sans', 'Nunito Sans Arial Fallback', 'Nunito Sans Roboto Fallback',
+    sans-serif;
+
+  /* MOTION */
+  --animate-progress: progress 8s cubic-bezier(0.1, 0.7, 0.1, 1) 150ms both;
+
+  @keyframes progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(0.95);
+    }
+  }
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+button:not(:disabled),
+label:has(input[type='radio']) {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

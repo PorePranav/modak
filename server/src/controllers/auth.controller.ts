@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
-import { createSendToken } from '../utils/authUtils';
+import { clearTokenCookie, createSendToken } from '../utils/authUtils';
 import catchAsync from '../utils/catchAsync';
 import { prisma } from '../lib/prisma';
 import { UserRole } from '../generated/prisma/enums';
@@ -52,6 +52,12 @@ export const loginUser = catchAsync(
     createSendToken(sanitizedUser, 200, res);
   },
 );
+
+export const logoutUser = (req: Request, res: Response) => {
+  clearTokenCookie(res);
+
+  res.status(204).send();
+};
 
 export const getMe = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {

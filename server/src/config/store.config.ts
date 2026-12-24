@@ -1,6 +1,6 @@
 export const STORE_LOCATION = {
-  latitude: 18.4828333,
-  longitude: 73.8275556,
+  latitude: 18.4796541,
+  longitude: 73.8312695,
 } as const;
 
 export const MIN_LEAD_DAYS = 3;

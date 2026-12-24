@@ -1,29 +1,80 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { Toaster } from 'react-hot-toast';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Route,
+  RouterProvider,
+} from 'react-router-dom';
+
+import Home from './pages/Home';
+import { lazyPage } from './pages/lazyPages';
+import type { ApiError } from './services/api';
+import AppLayout from './styles/AppLayout';
 import GlobalStyles from './styles/GlobalStyles';
-import Header from './ui/Header';
+import PageLayout from './styles/PageLayout';
+import AppError from './ui/AppError';
+import ProtectedRoute from './ui/ProtectedRoute';
+
+const MAX_RETRIES = 2;
+
+const handleExpiredSession = (error: ApiError) => {
+  if (error.status === 401) queryClient.setQueryData(['user'], null);
+};
 
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: handleExpiredSession }),
+  mutationCache: new MutationCache({ onError: handleExpiredSession }),
   defaultOptions: {
     queries: {
-      staleTime: 0,
+      staleTime: 30 * 1000,
+      retry: (failureCount, error: ApiError) =>
+        (!error.status || error.status >= 500) && failureCount < MAX_RETRIES,
     },
   },
 });
+
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<AppLayout />}>
+      <Route
+        errorElement={<AppError />}
+        hydrateFallbackElement={<PageLayout>{null}</PageLayout>}
+      >
+        <Route path="/" element={<Home />} />
+        <Route path="/products" lazy={lazyPage('Products')} />
+        <Route path="/products/:productId" lazy={lazyPage('ProductDetails')} />
+        <Route path="/login" lazy={lazyPage('Login')} />
+        <Route path="/signup" lazy={lazyPage('Signup')} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/cart" lazy={lazyPage('Cart')} />
+          <Route path="/checkout" lazy={lazyPage('Checkout')} />
+          <Route path="/orders" lazy={lazyPage('Orders')} />
+          <Route path="/orders/:orderId" lazy={lazyPage('OrderDetails')} />
+          <Route
+            path="/orders/:orderId/confirmation"
+            lazy={lazyPage('OrderConfirmation')}
+          />
+          <Route path="/addresses" lazy={lazyPage('Addresses')} />
+        </Route>
+        <Route path="*" lazy={lazyPage('NotFound')} />
+      </Route>
+    </Route>,
+  ),
+);
 
 const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <ReactQueryDevtools />
       <GlobalStyles>
-        <BrowserRouter>
-          <Header />
-          <Routes>
-            <Route path="/login" />
-          </Routes>
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </GlobalStyles>
       <Toaster
         position="top-center"
@@ -41,7 +92,7 @@ const App: React.FC = () => {
             maxWidth: '500px',
             padding: '16px 24px',
             backgroundColor: '#FFFFFF',
-            color: '#374151',
+            color: '#3a2732',
           },
         }}
       />

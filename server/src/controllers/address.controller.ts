@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma';
 import {
   calculateDeliveryDistance,
   checkDeliveryDistance,
+  getDeliveryCharge,
 } from '../utils/utilFunctions';
 
 export const createAddress = catchAsync(
@@ -66,6 +67,34 @@ export const getAddressById = catchAsync(
     res.status(200).json({
       status: 'success',
       data: fetchedAddress,
+    });
+  },
+);
+
+export const getDeliveryFee = catchAsync(
+  async (
+    req: Request<{ addressId: string }>,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    const { addressId } = req.params;
+
+    const fetchedAddress = await prisma.address.findFirst({
+      where: { id: addressId, userId: req.user!.id },
+    });
+
+    if (!fetchedAddress)
+      return next(new AppError(`Address with id ${addressId} not found`, 404));
+
+    const distanceFromStore = fetchedAddress.distanceFromStore.toNumber();
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        addressId,
+        distanceFromStore,
+        deliveryCharge: getDeliveryCharge(distanceFromStore),
+      },
     });
   },
 );
