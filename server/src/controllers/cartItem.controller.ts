@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
+import { calculateGst, sumGst } from '../utils/gstUtils';
 import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
 
@@ -78,6 +79,7 @@ export const getCart = catchAsync(
                     name: true,
                     description: true,
                     imageUrl: true,
+                    gstRate: true,
                     isActive: true,
                   },
                 },
@@ -97,11 +99,23 @@ export const getCart = catchAsync(
       )
       .toNumber();
 
+    const { taxableValue, cgstAmount, sgstAmount } = sumGst(
+      fetchedCart.items.map(({ productOption, quantity }) =>
+        calculateGst(
+          productOption.price.mul(quantity),
+          productOption.product.gstRate,
+        ),
+      ),
+    );
+
     res.status(200).json({
       status: 'success',
       data: {
         ...fetchedCart,
         totalCartPrice,
+        taxableValue: taxableValue.toNumber(),
+        cgstAmount: cgstAmount.toNumber(),
+        sgstAmount: sgstAmount.toNumber(),
       },
     });
   },

@@ -31,6 +31,8 @@ model Product {
   name        String
   description String
   imageUrl    String?
+  gstRate     Decimal @default(5) @db.Decimal(5, 2)
+  hsnCode     String  @default("210690")
   isActive    Boolean @default(true)
 
   createdAt DateTime        @default(now())
@@ -107,14 +109,18 @@ model Address {
 }
 
 model OrderItem {
-  id              String  @id @default(cuid())
+  id              String   @id @default(cuid())
   orderId         String
   productOptionId String
   productName     String
   optionLabel     String
   quantity        Int
-  unitPrice       Decimal @db.Decimal(10, 2)
-  totalPrice      Decimal @db.Decimal(10, 2)
+  unitPrice       Decimal  @db.Decimal(10, 2)
+  totalPrice      Decimal  @db.Decimal(10, 2)
+  hsnCode         String?
+  gstRate         Decimal? @db.Decimal(5, 2)
+  taxableValue    Decimal? @db.Decimal(10, 2)
+  gstAmount       Decimal? @db.Decimal(10, 2)
 
   order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productOption ProductOption @relation(fields: [productOptionId], references: [id])
@@ -124,18 +130,24 @@ model OrderItem {
 }
 
 model Order {
-  id              String         @id @default(cuid())
-  userId          String
-  razorpayOrderId String         @unique
-  status          OrderStatus
-  fulfilmentType  FulfilmentType
-  requestedDate   DateTime       @db.Date
-  contactName     String
-  contactPhone    String
-  subtotal        Decimal        @db.Decimal(10, 2)
-  deliveryCharge  Decimal        @db.Decimal(10, 2)
-  totalAmount     Decimal        @db.Decimal(10, 2)
-  paymentStatus   Boolean        @default(false)
+  id                   String         @id @default(cuid())
+  userId               String
+  razorpayOrderId      String         @unique
+  status               OrderStatus
+  fulfilmentType       FulfilmentType
+  requestedDate        DateTime       @db.Date
+  contactName          String
+  contactPhone         String
+  subtotal             Decimal        @db.Decimal(10, 2)
+  deliveryCharge       Decimal        @db.Decimal(10, 2)
+  totalAmount          Decimal        @db.Decimal(10, 2)
+  deliveryGstRate      Decimal?       @db.Decimal(5, 2)
+  deliveryTaxableValue Decimal?       @db.Decimal(10, 2)
+  deliveryGstAmount    Decimal?       @db.Decimal(10, 2)
+  taxableValue         Decimal?       @db.Decimal(10, 2)
+  cgstAmount           Decimal?       @db.Decimal(10, 2)
+  sgstAmount           Decimal?       @db.Decimal(10, 2)
+  paymentStatus        Boolean        @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

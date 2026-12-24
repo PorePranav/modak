@@ -20,13 +20,15 @@ const availableProductWhere = {
 
 export const createProduct = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { name, description, imageUrl, options } = req.body;
+    const { name, description, imageUrl, gstRate, hsnCode, options } = req.body;
 
     const newProduct = await prisma.product.create({
       data: {
         name,
         description,
         imageUrl: imageUrl || null,
+        gstRate,
+        hsnCode,
         options: { create: options },
       },
       include: productInclude,

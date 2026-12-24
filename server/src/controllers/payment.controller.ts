@@ -7,6 +7,7 @@ import {
 } from '../config/store.config';
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
+import { calculateGst, sumGst } from '../utils/gstUtils';
 import {
   calculateDeliveryRate,
   checkDeliveryDistance,
@@ -214,14 +215,22 @@ export const createOrder = catchAsync(
       );
     }
 
-    const orderItems = fetchedCart.items.map(({ productOption, quantity }) => ({
-      productOptionId: productOption.id,
-      productName: productOption.product.name,
-      optionLabel: productOption.label,
-      quantity,
-      unitPrice: productOption.price,
-      totalPrice: productOption.price.mul(quantity),
-    }));
+    const orderItems = fetchedCart.items.map(({ productOption, quantity }) => {
+      const { product } = productOption;
+      const totalPrice = productOption.price.mul(quantity);
+
+      return {
+        productOptionId: productOption.id,
+        productName: product.name,
+        optionLabel: productOption.label,
+        quantity,
+        unitPrice: productOption.price,
+        totalPrice,
+        hsnCode: product.hsnCode,
+        gstRate: product.gstRate,
+        ...calculateGst(totalPrice, product.gstRate),
+      };
+    });
 
     const subtotal = orderItems.reduce(
       (total, item) => total.add(item.totalPrice),
@@ -232,6 +241,15 @@ export const createOrder = catchAsync(
 
     if (totalAmount.lte(0))
       return next(new AppError('Invalid order amount', 400));
+
+    const deliveryGstRate = Prisma.Decimal.max(
+      ...orderItems.map(({ gstRate }) => gstRate),
+    );
+    const deliveryGst = calculateGst(
+      fulfilmentDetails.deliveryCharge,
+      deliveryGstRate,
+    );
+    const gstBreakup = sumGst([...orderItems, deliveryGst]);
 
     const razorpayOrder = await getRazorpayInstance().orders.create({
       amount: totalAmount.mul(100).toNumber(),
@@ -249,6 +267,10 @@ export const createOrder = catchAsync(
           paymentStatus: false,
           subtotal,
           totalAmount,
+          deliveryGstRate,
+          deliveryTaxableValue: deliveryGst.taxableValue,
+          deliveryGstAmount: deliveryGst.gstAmount,
+          ...gstBreakup,
           ...fulfilmentDetails,
           orderItems: { create: orderItems },
         },
@@ -265,6 +287,10 @@ export const createOrder = catchAsync(
         razorpayOrderId: razorpayOrder.id,
         amount: razorpayOrder.amount,
         currency: razorpayOrder.currency,
+        subtotal,
+        deliveryCharge: fulfilmentDetails.deliveryCharge,
+        totalAmount,
+        ...gstBreakup,
       },
     });
   },

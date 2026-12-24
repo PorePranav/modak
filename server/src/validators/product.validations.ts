@@ -40,6 +40,21 @@ export const createProductSchema = z.object({
     .url('Please provide a valid image URL')
     .optional()
     .or(z.literal('')),
+  gstRate: z
+    .number('GST rate should be a number')
+    .min(0, 'GST rate cannot be negative')
+    .max(40, 'GST rate can be at most 40')
+    .multipleOf(0.01, 'GST rate can have at most 2 decimal places')
+    .optional(),
+  hsnCode: z
+    .string('HSN code should be text')
+    .transform((code) => code.replace(/\s/g, ''))
+    .pipe(
+      z
+        .string()
+        .regex(/^(\d{4}|\d{6}|\d{8})$/, 'HSN code must be 4, 6 or 8 digits'),
+    )
+    .optional(),
   options: z
     .array(createProductOptionSchema, 'Please provide the product options')
     .min(1, 'Add at least one option'),
