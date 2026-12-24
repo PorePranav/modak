@@ -1,11 +1,15 @@
 import { useLocation } from 'react-router-dom';
 
-import type { AddCartItemPayload } from '../../types/types';
+import type { AddCartItemPayload, User } from '../../types/types';
 
 export type AuthRedirectState = {
   from?: string;
   pendingItem?: AddCartItemPayload;
 };
+
+export function getLandingPath({ role }: User, from: string) {
+  return role === 'ADMIN' && from === '/' ? '/admin' : from;
+}
 
 export function useAuthRedirect() {
   const location = useLocation();

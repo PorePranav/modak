@@ -17,8 +17,9 @@ import {
 import type { Address, Coordinates } from '../../types/types';
 import Skeleton from '../../ui/Skeleton';
 import { straightLineDistance } from '../../utils/distance';
-import { MAX_DELIVERY_DISTANCE_KM, STORE_LOCATION } from '../../utils/store';
+import { STORE_LOCATION } from '../../utils/store';
 import { useUser } from '../authentication/useUser';
+import { useStore } from '../store/useStore';
 import { useCreateAddress } from './useCreateAddress';
 import { useUpdateAddress } from './useUpdateAddress';
 
@@ -83,6 +84,8 @@ export default function AddressForm({
   onCloseModal,
 }: AddressFormProps) {
   const { user } = useUser();
+  const { store } = useStore();
+  const maxDistanceKm = store?.maxDeliveryDistanceKm;
   const { createAddress, isCreating } = useCreateAddress();
   const { updateAddress, isUpdating } = useUpdateAddress();
   const isWorking = isCreating || isUpdating;
@@ -102,7 +105,8 @@ export default function AddressForm({
 
   const isTooFar =
     location !== null &&
-    straightLineDistance(STORE_LOCATION, location) > MAX_DELIVERY_DISTANCE_KM;
+    maxDistanceKm !== undefined &&
+    straightLineDistance(STORE_LOCATION, location) > maxDistanceKm;
 
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
     const { id, value } = e.target;
@@ -142,7 +146,7 @@ export default function AddressForm({
     }
 
     if (isTooFar) {
-      toast.error(`We deliver up to ${MAX_DELIVERY_DISTANCE_KM} km only`);
+      toast.error(`We deliver up to ${maxDistanceKm} km only`);
       return;
     }
 
@@ -181,7 +185,11 @@ export default function AddressForm({
         </div>
 
         <Suspense fallback={<Skeleton className="h-64 rounded-2xl sm:h-72" />}>
-          <AddressMap location={location} onChange={setLocation} />
+          <AddressMap
+            location={location}
+            maxDistanceKm={maxDistanceKm}
+            onChange={setLocation}
+          />
         </Suspense>
 
         {isTooFar ? (
@@ -189,13 +197,14 @@ export default function AddressForm({
             role="alert"
             className="rounded-2xl border border-warning bg-warning/15 px-4 py-3 text-sm font-semibold"
           >
-            This spot is more than {MAX_DELIVERY_DISTANCE_KM} km from our
-            outlet, so we cannot deliver here. You can still order for pickup.
+            This spot is more than {maxDistanceKm} km from our outlet, so we
+            cannot deliver here. You can still order for pickup.
           </p>
         ) : (
           <p className="text-sm text-muted">
-            We deliver up to {MAX_DELIVERY_DISTANCE_KM} km by road from our
-            outlet. We check the exact distance when you save.
+            {maxDistanceKm &&
+              `We deliver up to ${maxDistanceKm} km by road from our outlet. `}
+            We check the exact distance when you save.
           </p>
         )}
       </div>

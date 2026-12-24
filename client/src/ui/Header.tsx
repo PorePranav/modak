@@ -14,10 +14,13 @@ import useOutsideClick from '../hooks/useOutsideClick';
 import type { User } from '../types/types';
 import Logo from './Logo';
 
-const accountLinks = [
-  { to: '/orders', label: 'My orders' },
-  { to: '/addresses', label: 'Addresses' },
-];
+const accountLinks = {
+  CUSTOMER: [
+    { to: '/orders', label: 'My orders' },
+    { to: '/addresses', label: 'Addresses' },
+  ],
+  ADMIN: [{ to: '/admin', label: 'Admin site' }],
+};
 
 const tabs = [
   { to: '/', label: 'Home' },
@@ -70,7 +73,7 @@ function AccountMenu({ user }: AccountMenuProps) {
 
       {open && (
         <ul className="absolute right-0 z-50 mt-2 w-48 rounded-2xl border border-border bg-surface p-2 text-text shadow-xl shadow-text/10">
-          {accountLinks.map(({ to, label }) => (
+          {accountLinks[user.role].map(({ to, label }) => (
             <li key={to}>
               <NavLink
                 viewTransition
@@ -146,22 +149,27 @@ const Header: React.FC = () => {
               )
             )}
 
-            <Link
-              viewTransition
-              to="/cart"
-              aria-label={`Cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`}
-              className={`${headerItemClass} bg-surface text-primary`}
-            >
-              <span className="relative">
-                <HiOutlineShoppingCart className="h-6 w-6" aria-hidden="true" />
-                {itemCount > 0 && (
-                  <span className="absolute -right-2.5 -top-2 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-on-primary">
-                    {itemCount}
-                  </span>
-                )}
-              </span>
-              <span className="ml-2 hidden sm:inline">Cart</span>
-            </Link>
+            {user?.role !== 'ADMIN' && (
+              <Link
+                viewTransition
+                to="/cart"
+                aria-label={`Cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`}
+                className={`${headerItemClass} bg-surface text-primary`}
+              >
+                <span className="relative">
+                  <HiOutlineShoppingCart
+                    className="h-6 w-6"
+                    aria-hidden="true"
+                  />
+                  {itemCount > 0 && (
+                    <span className="absolute -right-2.5 -top-2 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-on-primary">
+                      {itemCount}
+                    </span>
+                  )}
+                </span>
+                <span className="ml-2 hidden sm:inline">Cart</span>
+              </Link>
+            )}
           </div>
         </div>
       </header>

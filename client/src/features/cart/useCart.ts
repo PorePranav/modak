@@ -21,7 +21,7 @@ export function useCart() {
     queryKey: ['cart'],
     queryFn: fetchCartApi,
     select: sortItems,
-    enabled: Boolean(user),
+    enabled: user?.role === 'CUSTOMER',
   });
 
   const itemCount =

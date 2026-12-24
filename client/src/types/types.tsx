@@ -2,10 +2,13 @@ export type Props = {
   children: React.ReactNode;
 };
 
+export type UserRole = 'ADMIN' | 'CUSTOMER';
+
 export type User = {
   id: string;
   name: string;
   email: string;
+  role: UserRole;
 };
 
 export type LoginPayload = {
@@ -175,6 +178,11 @@ export type OrderAddress = Pick<
   'flatNumber' | 'buildingName' | 'roadName' | 'area' | 'postalCode'
 >;
 
+export type Invoice = {
+  number: string;
+  issuedAt: string;
+};
+
 export type Order = {
   id: string;
   status: OrderStatus;
@@ -190,6 +198,7 @@ export type Order = {
   sgstAmount: string | null;
   paymentStatus: boolean;
   createdAt: string;
+  invoice: Invoice | null;
   deliveryAddress: OrderAddress | null;
   orderItems: OrderItem[];
 };
@@ -199,4 +208,20 @@ export type OrderPage = {
   total: number;
   page: number;
   limit: number;
+};
+
+export type BlockedDate = {
+  date: string;
+  reason: string | null;
+};
+
+export type Store = {
+  isPaused: boolean;
+  pauseMessage: string | null;
+  minLeadDays: number;
+  maxDeliveryDistanceKm: number;
+  opensAt: string;
+  closesAt: string;
+  fssaiNumber: string | null;
+  blockedDates: BlockedDate[];
 };

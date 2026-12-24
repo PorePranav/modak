@@ -1,5 +1,3 @@
-import { MIN_LEAD_DAYS } from './store';
-
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function toDateOnly(date: Date): string {
@@ -11,15 +9,35 @@ export function fromDateOnly(value: string): Date {
   return new Date(y, m - 1, d);
 }
 
-export function getEarliestOrderDate(now = new Date()): Date {
-  const today = new Intl.DateTimeFormat('en-CA', {
+export function getTodayInIndia(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
   }).format(now);
+}
 
-  const earliestDate = fromDateOnly(today);
-  earliestDate.setDate(earliestDate.getDate() + MIN_LEAD_DAYS);
+export function addDays(date: Date, days: number): Date {
+  const newDate = new Date(date);
+  newDate.setDate(newDate.getDate() + days);
 
-  return earliestDate;
+  return newDate;
+}
+
+export function getEarliestOrderDate(
+  minLeadDays: number,
+  now = new Date(),
+): Date {
+  return addDays(fromDateOnly(getTodayInIndia(now)), minLeadDays);
+}
+
+export function formatDays(days: number): string {
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+export function formatTime(time: string): string {
+  const [hours, minutes] = time.split(':').map(Number);
+  const suffix = hours < 12 ? 'AM' : 'PM';
+
+  return `${hours % 12 || 12}${minutes ? `:${pad(minutes)}` : ''} ${suffix}`;
 }
 
 export function formatDate(value: string): string {

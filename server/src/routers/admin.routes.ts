@@ -8,11 +8,21 @@ import {
   getUserAddressesAdmin,
 } from '../controllers/admin.controller';
 import {
+  getInvoiceAdmin,
+  issueMissingInvoices,
+} from '../controllers/invoice.controller';
+import {
   getAllOrdersAdmin,
   getOrderByIdAdmin,
   updateOrderStatusAdmin,
 } from '../controllers/order.controller';
-import { getDashboard, getPrepList } from '../controllers/report.controller';
+import {
+  getDashboard,
+  getPrepList,
+  getSalesReport,
+  getSalesReportCsv,
+  getSalesReportPdf,
+} from '../controllers/report.controller';
 import {
   getAllProductsAdmin,
   getProductByIdAdmin,
@@ -37,6 +47,9 @@ router.use(protectRoute, restrictTo(UserRole.ADMIN));
 
 router.get('/dashboard', getDashboard);
 router.get('/prepList', getPrepList);
+router.get('/salesReport', getSalesReport);
+router.get('/salesReport/csv', getSalesReportCsv);
+router.get('/salesReport/pdf', getSalesReportPdf);
 
 router.get('/addresses/:addressId', getAddressByIdAdmin);
 router.get('/users/:userId/addresses', getUserAddressesAdmin);
@@ -46,11 +59,14 @@ router.get('/products/:productId', getProductByIdAdmin);
 
 router.get('/orders', getAllOrdersAdmin);
 router.get('/orders/:orderId', getOrderByIdAdmin);
+router.get('/orders/:orderId/invoice', getInvoiceAdmin);
 router.patch(
   '/orders/:orderId/status',
   validateRequest({ body: updateOrderStatusSchema }),
   updateOrderStatusAdmin,
 );
+
+router.post('/invoices/issueMissing', issueMissingInvoices);
 
 router
   .route('/store')

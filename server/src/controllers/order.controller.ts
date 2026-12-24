@@ -17,6 +17,7 @@ import {
 
 const orderDetailsInclude = {
   deliveryAddress: true,
+  invoice: { select: { number: true, issuedAt: true } },
   orderItems: {
     include: {
       productOption: {
@@ -270,7 +271,10 @@ export const updateOrderStatusAdmin = catchAsync(
 
     const result = await prisma.order.updateMany({
       where: { id: orderId, status: order.status },
-      data: { status: newStatus },
+      data: {
+        status: newStatus,
+        ...(newStatus === OrderStatus.REFUNDED && { refundedAt: new Date() }),
+      },
     });
 
     if (result.count === 0)

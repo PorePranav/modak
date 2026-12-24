@@ -2,14 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import type { ZodType } from 'zod';
 
-import {
-  DELIVERY_FEE_PER_KM,
-  DELIVERY_FEE_TIERS,
-  MAX_DELIVERY_DISTANCE_KM,
-  MIN_LEAD_DAYS,
-  ROUTING_TIMEOUT_MS,
-  STORE_LOCATION,
-} from '../config/store.config';
+import { ROUTING_TIMEOUT_MS, STORE_LOCATION } from '../config/store.config';
 import AppError from './AppError';
 import catchAsync from './catchAsync';
 import { Coordinates, OsrmResponse } from '../types/customTypes';
@@ -153,36 +146,17 @@ export const calculateDeliveryDistance = async (
   return data.routes[0].distance / 1000;
 };
 
-export const checkDeliveryDistance = (deliveryDistance: number) => {
-  if (deliveryDistance > MAX_DELIVERY_DISTANCE_KM)
-    throw new AppError(
-      `We deliver up to ${MAX_DELIVERY_DISTANCE_KM} km from our outlet. This address is ${deliveryDistance.toFixed(1)} km away`,
-      400,
-    );
-};
-
-export const calculateDeliveryRate = (deliveryDistance: number) => {
-  const tier = DELIVERY_FEE_TIERS.find(
-    ({ upToKm }) => deliveryDistance <= upToKm,
-  );
-
-  return tier ? tier.fee : Math.ceil(deliveryDistance) * DELIVERY_FEE_PER_KM;
-};
-
-export const getDeliveryCharge = (deliveryDistance: number) => {
-  checkDeliveryDistance(deliveryDistance);
-
-  return calculateDeliveryRate(deliveryDistance);
-};
-
 export const toDateOnly = (date: Date) => date.toISOString().slice(0, 10);
 
 export const getTodayInIndia = (now = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
 
-export const getEarliestOrderDate = (now = new Date()): Date => {
+export const getEarliestOrderDate = (
+  minLeadDays: number,
+  now = new Date(),
+): Date => {
   const earliestDate = new Date(getTodayInIndia(now));
-  earliestDate.setUTCDate(earliestDate.getUTCDate() + MIN_LEAD_DAYS);
+  earliestDate.setUTCDate(earliestDate.getUTCDate() + minLeadDays);
 
   return earliestDate;
 };

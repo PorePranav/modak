@@ -20,6 +20,10 @@ export function orderNumber(orderId: string) {
   return `#${orderId.slice(-8).toUpperCase()}`;
 }
 
+export function invoiceFileName(invoiceNumber: string) {
+  return `invoice-${invoiceNumber.replaceAll('/', '-')}.pdf`;
+}
+
 export function gstLabel(tax: 'CGST' | 'SGST', orderItems: OrderItem[]) {
   const rates = new Set(orderItems.map(({ gstRate }) => Number(gstRate)));
   const [rate] = rates;

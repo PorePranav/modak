@@ -2,14 +2,15 @@ import AddressCard from '../features/addresses/AddressCard';
 import AddressListSkeleton from '../features/addresses/AddressListSkeleton';
 import CreateAddress from '../features/addresses/CreateAddress';
 import { useAddresses } from '../features/addresses/useAddresses';
+import { useStore } from '../features/store/useStore';
 import PageLayout from '../styles/PageLayout';
 import { pageTitleClass } from '../styles/classes';
 import EmptyState from '../ui/EmptyState';
 import ErrorMessage from '../ui/ErrorMessage';
-import { MAX_DELIVERY_DISTANCE_KM } from '../utils/store';
 
 export default function Addresses() {
   const { addresses, isPending, error, refetch } = useAddresses();
+  const { store } = useStore();
 
   return (
     <PageLayout title="Addresses">
@@ -25,7 +26,7 @@ export default function Addresses() {
       ) : addresses.length === 0 ? (
         <EmptyState
           title="No addresses yet"
-          message={`Save one to order for delivery. We deliver up to ${MAX_DELIVERY_DISTANCE_KM} km from our outlet.`}
+          message={`Save one to order for delivery.${store ? ` We deliver up to ${store.maxDeliveryDistanceKm} km from our outlet.` : ''}`}
         />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">

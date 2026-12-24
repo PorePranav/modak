@@ -5,7 +5,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { inputClass, labelClass, primaryButton } from '../../styles/classes';
 import PasswordInput from '../../ui/PasswordInput';
 import AuthCard from './AuthCard';
-import { useAuthRedirect } from './useAuthRedirect';
+import { getLandingPath, useAuthRedirect } from './useAuthRedirect';
 import { useSignup } from './useSignup';
 import { useUser } from './useUser';
 
@@ -21,7 +21,7 @@ export default function Signup() {
     confirmPassword: '',
   });
 
-  if (user) return <Navigate to={from} replace />;
+  if (user) return <Navigate to={getLandingPath(user, from)} replace />;
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

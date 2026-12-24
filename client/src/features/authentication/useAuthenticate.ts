@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { addCartItem } from '../../services/apiCart';
 import type { User } from '../../types/types';
-import { useAuthRedirect } from './useAuthRedirect';
+import { getLandingPath, useAuthRedirect } from './useAuthRedirect';
 
 export function useAuthenticate<Payload>(
   authenticateApi: (payload: Payload) => Promise<User>,
@@ -18,7 +18,7 @@ export function useAuthenticate<Payload>(
     mutationFn: async (payload) => {
       const user = await authenticateApi(payload);
 
-      if (pendingItem) {
+      if (pendingItem && user.role === 'CUSTOMER') {
         try {
           await addCartItem(pendingItem);
           toast.success('Added to your cart');
@@ -32,7 +32,10 @@ export function useAuthenticate<Payload>(
     onSuccess: (user) => {
       queryClient.setQueryData(['user'], user);
       queryClient.invalidateQueries({ queryKey: ['cart'] });
-      navigate(from, { replace: true, viewTransition: true });
+      navigate(getLandingPath(user, from), {
+        replace: true,
+        viewTransition: true,
+      });
     },
     onError: (error) => {
       toast.error(error.message || failureMessage);

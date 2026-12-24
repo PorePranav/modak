@@ -26,3 +26,57 @@ export const sumGst = (lines: ReturnType<typeof calculateGst>[]) => {
 
   return { taxableValue, cgstAmount: halfGst, sgstAmount: halfGst };
 };
+
+type TaxedOrder = {
+  deliveryCharge: Prisma.Decimal;
+  deliveryGstRate: Prisma.Decimal | null;
+  deliveryTaxableValue: Prisma.Decimal | null;
+  deliveryGstAmount: Prisma.Decimal | null;
+  orderItems: {
+    productName: string;
+    optionLabel: string;
+    quantity: number;
+    unitPrice: Prisma.Decimal;
+    totalPrice: Prisma.Decimal;
+    hsnCode: string | null;
+    gstRate: Prisma.Decimal | null;
+    taxableValue: Prisma.Decimal | null;
+    gstAmount: Prisma.Decimal | null;
+  }[];
+};
+
+export const getGstLines = (order: TaxedOrder) => {
+  const zero = new Prisma.Decimal(0);
+
+  const lines = order.orderItems.map((item) => ({
+    description: `${item.productName} (${item.optionLabel})`,
+    hsnCode: item.hsnCode ?? '',
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    gstRate: item.gstRate ?? zero,
+    taxableValue: item.taxableValue ?? zero,
+    halfGst: (item.gstAmount ?? zero).div(2),
+    total: item.totalPrice,
+  }));
+
+  if (order.deliveryCharge.lte(0)) return lines;
+
+  const deliveryGstRate = order.deliveryGstRate ?? zero;
+  const principalLine = lines.find(({ gstRate }) =>
+    gstRate.eq(deliveryGstRate),
+  );
+
+  return [
+    ...lines,
+    {
+      description: 'Delivery',
+      hsnCode: principalLine?.hsnCode ?? '',
+      quantity: 1,
+      unitPrice: order.deliveryCharge,
+      gstRate: deliveryGstRate,
+      taxableValue: order.deliveryTaxableValue ?? zero,
+      halfGst: (order.deliveryGstAmount ?? zero).div(2),
+      total: order.deliveryCharge,
+    },
+  ];
+};

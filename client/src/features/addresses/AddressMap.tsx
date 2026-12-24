@@ -11,10 +11,11 @@ import {
 } from 'react-leaflet';
 
 import type { Coordinates } from '../../types/types';
-import { MAX_DELIVERY_DISTANCE_KM, STORE_LOCATION } from '../../utils/store';
+import { STORE_LOCATION } from '../../utils/store';
 
 type AddressMapProps = {
   location: Coordinates | null;
+  maxDistanceKm?: number;
   onChange: (location: Coordinates) => void;
 };
 
@@ -53,7 +54,11 @@ function KeepPinInView({ location }: Pick<AddressMapProps, 'location'>) {
   return null;
 }
 
-export default function AddressMap({ location, onChange }: AddressMapProps) {
+export default function AddressMap({
+  location,
+  maxDistanceKm,
+  onChange,
+}: AddressMapProps) {
   const markerRef = useRef<LeafletMarker>(null);
   const center = location ?? STORE_LOCATION;
 
@@ -67,12 +72,14 @@ export default function AddressMap({ location, onChange }: AddressMapProps) {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <Circle
-        center={[STORE_LOCATION.latitude, STORE_LOCATION.longitude]}
-        radius={MAX_DELIVERY_DISTANCE_KM * 1000}
-        interactive={false}
-        pathOptions={{ color: '#c21e81', weight: 2, fillOpacity: 0.04 }}
-      />
+      {maxDistanceKm && (
+        <Circle
+          center={[STORE_LOCATION.latitude, STORE_LOCATION.longitude]}
+          radius={maxDistanceKm * 1000}
+          interactive={false}
+          pathOptions={{ color: '#c21e81', weight: 2, fillOpacity: 0.04 }}
+        />
+      )}
       <ClickHandler onChange={onChange} />
       <KeepPinInView location={location} />
       {location && (

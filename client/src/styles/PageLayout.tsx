@@ -1,9 +1,9 @@
+import StoreHours from '../features/store/StoreHours';
+import { useStore } from '../features/store/useStore';
 import type { Props } from '../types/types';
 import {
-  MAX_DELIVERY_DISTANCE_KM,
   STORE_ADDRESS,
   STORE_EMAIL,
-  STORE_HOURS,
   STORE_MAP_URL,
   STORE_NAME,
   STORE_PHONE,
@@ -17,6 +17,8 @@ const linkClass =
   'font-semibold text-primary underline-offset-4 hover:underline';
 
 const PageLayout = ({ children, title }: PageLayoutProps) => {
+  const { store } = useStore();
+
   return (
     <div>
       <title>{title ? `${title} | ${STORE_NAME}` : STORE_NAME}</title>
@@ -28,7 +30,9 @@ const PageLayout = ({ children, title }: PageLayoutProps) => {
           <div>
             <p className="font-bold text-text">{STORE_NAME}</p>
             <p className="mt-1 max-w-md">{STORE_ADDRESS}</p>
-            <p className="mt-1">Open {STORE_HOURS}</p>
+            <p className="mt-1 min-h-5">
+              <StoreHours />
+            </p>
             <p className="mt-1">
               <a href={`tel:+91${STORE_PHONE}`} className={linkClass}>
                 {STORE_PHONE}
@@ -39,10 +43,9 @@ const PageLayout = ({ children, title }: PageLayoutProps) => {
                 {STORE_EMAIL}
               </a>
             </p>
-            <p className="mt-1">
-              Pickup from our outlet, or delivery within{' '}
-              {MAX_DELIVERY_DISTANCE_KM} km.
-            </p>
+            {store?.fssaiNumber && (
+              <p className="mt-1">FSSAI Lic. No. {store.fssaiNumber}</p>
+            )}
             <a
               href={STORE_MAP_URL}
               target="_blank"

@@ -8,9 +8,14 @@ import {
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
 import { calculateGst, sumGst } from '../utils/gstUtils';
-import { checkStoreAcceptsOrder } from '../utils/storeUtils';
+import { issueInvoice } from '../utils/invoiceUtils';
+import { isUniqueConstraintError } from '../utils/prismaErrors';
 import {
+  checkStoreAcceptsOrder,
   getDeliveryCharge,
+  getStoreSettings,
+} from '../utils/storeUtils';
+import {
   getEarliestOrderDate,
   getRazorpayInstance,
   toDateOnly,
@@ -21,7 +26,7 @@ import {
   PaymentStatus,
 } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
-import type { Order } from '../generated/prisma/client';
+import type { Order, StoreSettings } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
 import type { RazorpayPayment } from '../types/customTypes';
 import type {
@@ -89,6 +94,8 @@ const recordCapturedPayment = async (
     status: PaymentStatus.SUCCESS,
   };
 
+  const confirmedAt = new Date();
+
   await prisma.$transaction(async (tx) => {
     await tx.payment.upsert({
       where: { razorpayPaymentId: payment.id },
@@ -116,6 +123,8 @@ const recordCapturedPayment = async (
         status: OrderStatus.CONFIRMED,
         paymentStatus: true,
         checkoutKey: null,
+        confirmedAt,
+        refundedAt: null,
       },
     });
 
@@ -132,6 +141,8 @@ const recordCapturedPayment = async (
         productOptionId: { in: orderItems.map((item) => item.productOptionId) },
       },
     });
+
+    await issueInvoice(tx, order, confirmedAt);
   });
 
   return isExpectedAmount;
@@ -167,15 +178,13 @@ const checkOrderIsUnpaid = async (order: Order) => {
     );
 };
 
-const isUniqueConstraintError = (err: unknown) =>
-  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
-
 const getCheckoutKey = (checkout: unknown) =>
   createHash('sha256').update(JSON.stringify(checkout)).digest('hex');
 
 const getFulfilmentDetails = async (
   userId: string,
   input: CreateOrderInput,
+  settings: StoreSettings,
 ) => {
   if (input.fulfilmentType === FulfilmentType.PICKUP)
     return {
@@ -194,7 +203,7 @@ const getFulfilmentDetails = async (
     contactName: address.fullName,
     contactPhone: address.phoneNumber,
     deliveryCharge: new Prisma.Decimal(
-      getDeliveryCharge(address.distanceFromStore.toNumber()),
+      getDeliveryCharge(settings, address.distanceFromStore.toNumber()),
     ),
     deliveryAddress: {
       create: {
@@ -235,7 +244,8 @@ export const createOrder = catchAsync(
     const input = req.body as CreateOrderInput;
 
     const requestedDate = new Date(input.requestedDate);
-    const earliestDate = getEarliestOrderDate();
+    const settings = await getStoreSettings();
+    const earliestDate = getEarliestOrderDate(settings.minLeadDays);
 
     if (requestedDate < earliestDate)
       return next(
@@ -245,7 +255,7 @@ export const createOrder = catchAsync(
         ),
       );
 
-    await checkStoreAcceptsOrder(requestedDate);
+    await checkStoreAcceptsOrder(settings, requestedDate);
 
     const fetchedCart = await prisma.cart.findUnique({
       where: {
@@ -264,7 +274,11 @@ export const createOrder = catchAsync(
     if (!fetchedCart || fetchedCart.items.length === 0)
       return next(new AppError('Add products to your cart first', 400));
 
-    const fulfilmentDetails = await getFulfilmentDetails(userId, input);
+    const fulfilmentDetails = await getFulfilmentDetails(
+      userId,
+      input,
+      settings,
+    );
 
     if (!fulfilmentDetails)
       return next(new AppError('Invalid delivery address', 404));

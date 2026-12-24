@@ -4,6 +4,8 @@ import CartItemRow from '../features/cart/CartItemRow';
 import CartSkeleton from '../features/cart/CartSkeleton';
 import { isAvailable } from '../features/cart/cartUi';
 import { useCart } from '../features/cart/useCart';
+import StoreNotice from '../features/store/StoreNotice';
+import { useStore } from '../features/store/useStore';
 import PageLayout from '../styles/PageLayout';
 import { cardClass, pageTitleClass, primaryButton } from '../styles/classes';
 import EmptyState from '../ui/EmptyState';
@@ -13,6 +15,7 @@ import { formatAmount } from '../utils/currency';
 
 export default function Cart() {
   const { cart, isPending, error, refetch } = useCart();
+  const { store } = useStore();
   const canCheckout = cart?.items.every(isAvailable);
 
   return (
@@ -57,7 +60,9 @@ export default function Cart() {
               Pickup is free. If you choose delivery, you will see the fee
               before you pay.
             </p>
-            {canCheckout ? (
+            {store?.isPaused ? (
+              <StoreNotice className="mt-5" />
+            ) : canCheckout ? (
               <Link
                 viewTransition
                 to="/checkout"

@@ -150,16 +150,21 @@ model Order {
   sgstAmount           Decimal?       @db.Decimal(10, 2)
   paymentStatus        Boolean        @default(false)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  confirmedAt DateTime?
+  refundedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   user            User          @relation(fields: [userId], references: [id])
   deliveryAddress OrderAddress?
+  invoice         Invoice?
   orderItems      OrderItem[]
   payments        Payment[]
 
   @@index([userId, createdAt])
   @@index([status, requestedDate])
+  @@index([confirmedAt])
+  @@index([refundedAt])
 }
 
 model OrderAddress {
@@ -195,10 +200,39 @@ model Payment {
   @@index([orderId])
 }
 
+model Invoice {
+  id          String   @id @default(cuid())
+  orderId     String   @unique
+  number      String   @unique
+  issuedAt    DateTime
+  legalName   String
+  address     String
+  gstin       String
+  fssaiNumber String
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+model DailyInvoiceCounter {
+  date         DateTime @id @db.Date
+  lastSequence Int
+}
+
 model StoreSettings {
-  id           String  @id @default("store")
-  isPaused     Boolean @default(false)
-  pauseMessage String?
+  id                    String  @id @default("store")
+  isPaused              Boolean @default(false)
+  pauseMessage          String?
+  deliveryFeeTiers      Json    @default("[{\"upToKm\":2,\"fee\":50},{\"upToKm\":5,\"fee\":65},{\"upToKm\":7,\"fee\":90},{\"upToKm\":10,\"fee\":120},{\"upToKm\":15,\"fee\":160}]")
+  deliveryFeePerKm      Int     @default(10)
+  maxDeliveryDistanceKm Int     @default(20)
+  minLeadDays           Int     @default(3)
+  opensAt               String  @default("10:00")
+  closesAt              String  @default("17:00")
+  legalName             String?
+  registeredAddress     String?
+  gstin                 String?
+  fssaiNumber           String?
+  invoicePrefix         String?
 
   updatedAt DateTime @updatedAt
 }

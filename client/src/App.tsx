@@ -14,6 +14,7 @@ import {
 } from 'react-router-dom';
 
 import Home from './pages/Home';
+import { lazyAdminPage } from './pages/admin/lazyAdminPages';
 import { lazyPage } from './pages/lazyPages';
 import type { ApiError } from './services/api';
 import AppLayout from './styles/AppLayout';
@@ -42,30 +43,55 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter(
   createRoutesFromElements(
-    <Route element={<AppLayout />}>
+    <>
+      <Route element={<AppLayout />}>
+        <Route
+          errorElement={<AppError />}
+          hydrateFallbackElement={<PageLayout>{null}</PageLayout>}
+        >
+          <Route path="/" element={<Home />} />
+          <Route path="/products" lazy={lazyPage('Products')} />
+          <Route
+            path="/products/:productId"
+            lazy={lazyPage('ProductDetails')}
+          />
+          <Route path="/login" lazy={lazyPage('Login')} />
+          <Route path="/signup" lazy={lazyPage('Signup')} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/cart" lazy={lazyPage('Cart')} />
+            <Route path="/checkout" lazy={lazyPage('Checkout')} />
+            <Route path="/orders" lazy={lazyPage('Orders')} />
+            <Route path="/orders/:orderId" lazy={lazyPage('OrderDetails')} />
+            <Route
+              path="/orders/:orderId/confirmation"
+              lazy={lazyPage('OrderConfirmation')}
+            />
+            <Route path="/addresses" lazy={lazyPage('Addresses')} />
+          </Route>
+          <Route path="*" lazy={lazyPage('NotFound')} />
+        </Route>
+      </Route>
       <Route
+        path="/admin"
+        lazy={lazyAdminPage('AdminLayout')}
         errorElement={<AppError />}
         hydrateFallbackElement={<PageLayout>{null}</PageLayout>}
       >
-        <Route path="/" element={<Home />} />
-        <Route path="/products" lazy={lazyPage('Products')} />
-        <Route path="/products/:productId" lazy={lazyPage('ProductDetails')} />
-        <Route path="/login" lazy={lazyPage('Login')} />
-        <Route path="/signup" lazy={lazyPage('Signup')} />
-        <Route element={<ProtectedRoute />}>
-          <Route path="/cart" lazy={lazyPage('Cart')} />
-          <Route path="/checkout" lazy={lazyPage('Checkout')} />
-          <Route path="/orders" lazy={lazyPage('Orders')} />
-          <Route path="/orders/:orderId" lazy={lazyPage('OrderDetails')} />
-          <Route
-            path="/orders/:orderId/confirmation"
-            lazy={lazyPage('OrderConfirmation')}
-          />
-          <Route path="/addresses" lazy={lazyPage('Addresses')} />
-        </Route>
-        <Route path="*" lazy={lazyPage('NotFound')} />
+        <Route index lazy={lazyAdminPage('Dashboard')} />
+        <Route path="orders" lazy={lazyAdminPage('AdminOrders')} />
+        <Route
+          path="orders/:orderId"
+          lazy={lazyAdminPage('AdminOrderDetails')}
+        />
+        <Route path="prep" lazy={lazyAdminPage('PrepList')} />
+        <Route path="products" lazy={lazyAdminPage('AdminProducts')} />
+        <Route path="products/new" lazy={lazyAdminPage('NewProduct')} />
+        <Route path="products/:productId" lazy={lazyAdminPage('EditProduct')} />
+        <Route path="reports" lazy={lazyAdminPage('SalesReport')} />
+        <Route path="store" lazy={lazyAdminPage('StoreControls')} />
+        <Route path="*" lazy={lazyAdminPage('AdminNotFound')} />
       </Route>
-    </Route>,
+    </>,
   ),
 );
 

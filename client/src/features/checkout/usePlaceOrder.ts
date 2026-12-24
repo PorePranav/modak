@@ -69,6 +69,8 @@ export function usePlaceOrder() {
       else toast.error(error.message || 'Could not place the order');
 
       queryClient.invalidateQueries({ queryKey: ['cart'] });
+      queryClient.invalidateQueries({ queryKey: ['store'] });
+      queryClient.invalidateQueries({ queryKey: ['delivery-fee'] });
     },
   });
 

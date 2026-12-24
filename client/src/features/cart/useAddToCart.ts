@@ -43,7 +43,9 @@ export function useAddToCart() {
   });
 
   function addToCart(newItem: AddCartItemPayload) {
-    if (user) mutate(newItem);
+    if (user?.role === 'ADMIN')
+      toast.error('Log in with a customer account to order');
+    else if (user) mutate(newItem);
     else askToLogin(newItem);
   }
 

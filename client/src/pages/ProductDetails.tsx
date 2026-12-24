@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useAddToCart } from '../features/cart/useAddToCart';
 import ProductDetailsSkeleton from '../features/products/ProductDetailsSkeleton';
 import { useProduct } from '../features/products/useProduct';
+import { useStore } from '../features/store/useStore';
 import PageLayout from '../styles/PageLayout';
 import { labelClass, pageTitleClass, primaryButton } from '../styles/classes';
 import type { ApiError } from '../services/api';
@@ -13,7 +14,7 @@ import ErrorMessage from '../ui/ErrorMessage';
 import ProductImage from '../ui/ProductImage';
 import QuantityStepper from '../ui/QuantityStepper';
 import { formatAmount } from '../utils/currency';
-import { MIN_LEAD_DAYS } from '../utils/store';
+import { formatDays } from '../utils/dates';
 
 export default function ProductDetails() {
   const { productId = '' } = useParams();
@@ -22,6 +23,7 @@ export default function ProductDetails() {
 
   const { product, isPending, error, refetch } = useProduct(productId);
   const { addToCart, isAdding } = useAddToCart();
+  const { store } = useStore();
 
   if (isPending)
     return (
@@ -111,8 +113,10 @@ export default function ProductDetails() {
               : `Add to cart, ${formatAmount(Number(option.price) * quantity)}`}
           </button>
           <p className="mt-4 text-sm text-muted">
-            Prices include GST. Order at least {MIN_LEAD_DAYS} days before you
-            need it.
+            Prices include GST.
+            {store &&
+              store.minLeadDays > 0 &&
+              ` Order at least ${formatDays(store.minLeadDays)} before you need it.`}
           </p>
         </div>
       </div>

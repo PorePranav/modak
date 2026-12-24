@@ -1,7 +1,8 @@
 import type { ChangeEvent } from 'react';
 
 import { inputClass, labelClass } from '../../styles/classes';
-import { STORE_ADDRESS, STORE_HOURS, STORE_MAP_URL } from '../../utils/store';
+import { STORE_ADDRESS, STORE_MAP_URL } from '../../utils/store';
+import StoreHours from '../store/StoreHours';
 import CheckoutSection from './CheckoutSection';
 
 export type PickupContact = {
@@ -61,7 +62,7 @@ export default function PickupSection({
         </div>
       </div>
       <p className="mt-4 text-muted">
-        {STORE_ADDRESS}. Open {STORE_HOURS}.
+        {STORE_ADDRESS}. <StoreHours />
       </p>
       <a
         href={STORE_MAP_URL}

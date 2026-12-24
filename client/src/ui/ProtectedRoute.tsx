@@ -21,6 +21,8 @@ const ProtectedRoute = () => {
     );
   }
 
+  if (user?.role === 'ADMIN') return <Navigate to="/admin" replace />;
+
   return <Outlet />;
 };
 

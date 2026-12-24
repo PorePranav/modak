@@ -14,6 +14,8 @@ import PickupSection, {
 } from '../features/checkout/PickupSection';
 import { useDeliveryFee } from '../features/checkout/useDeliveryFee';
 import { usePlaceOrder } from '../features/checkout/usePlaceOrder';
+import StoreNotice from '../features/store/StoreNotice';
+import { useStore } from '../features/store/useStore';
 import PageLayout from '../styles/PageLayout';
 import { cardClass, pageTitleClass, primaryButton } from '../styles/classes';
 import type { CreateOrderPayload, FulfilmentType } from '../types/types';
@@ -22,16 +24,23 @@ import EmptyState from '../ui/EmptyState';
 import ErrorMessage from '../ui/ErrorMessage';
 import PriceRow from '../ui/PriceRow';
 import { formatAmount } from '../utils/currency';
-import { MAX_DELIVERY_DISTANCE_KM } from '../utils/store';
+import { getEarliestOrderDate, toDateOnly } from '../utils/dates';
 
 export default function Checkout() {
   const { user } = useUser();
   const { cart, isPending, error, refetch } = useCart();
   const { placeOrder, isPlacing, wasNotPaid, earlierPayment } = usePlaceOrder();
+  const { store } = useStore();
+  const isPaused = store?.isPaused ?? false;
 
   const [fulfilmentType, setFulfilmentType] =
     useState<FulfilmentType>('PICKUP');
-  const [requestedDate, setRequestedDate] = useState('');
+  const [chosenDate, setChosenDate] = useState('');
+  const isDateOpen =
+    store &&
+    chosenDate >= toDateOnly(getEarliestOrderDate(store.minLeadDays)) &&
+    !store.blockedDates.some(({ date }) => date === chosenDate);
+  const requestedDate = isDateOpen ? chosenDate : '';
   const [savedContact, setContact] = useState<PickupContact>();
   const contact = savedContact ?? {
     contactName: user?.name ?? '',
@@ -143,6 +152,7 @@ export default function Checkout() {
   return (
     <PageLayout title="Checkout">
       <h1 className={`${pageTitleClass} mb-6`}>Checkout</h1>
+      <StoreNotice className="mb-6" />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <form id="checkout" onSubmit={handleSubmit} className="space-y-4">
@@ -162,7 +172,8 @@ export default function Checkout() {
                 checked={!isPickup}
                 onSelect={() => setFulfilmentType('DELIVERY')}
               >
-                Up to {MAX_DELIVERY_DISTANCE_KM} km, fee by distance
+                {store &&
+                  `Up to ${store.maxDeliveryDistanceKm} km, fee by distance`}
               </ChoiceCard>
             </div>
           </CheckoutSection>
@@ -173,7 +184,7 @@ export default function Checkout() {
           <DateSection
             fulfilmentType={fulfilmentType}
             requestedDate={requestedDate}
-            onChange={setRequestedDate}
+            onChange={setChosenDate}
           />
         </form>
 
@@ -259,14 +270,16 @@ export default function Checkout() {
           <button
             type="submit"
             form="checkout"
-            disabled={isPlacing || total === undefined}
+            disabled={isPlacing || isPaused || total === undefined}
             className={`${primaryButton} mt-3 w-full`}
           >
             {isPlacing
               ? 'Opening payment...'
-              : total !== undefined
-                ? `Pay ${formatAmount(total)}`
-                : 'Pay'}
+              : isPaused
+                ? 'Orders are paused'
+                : total !== undefined
+                  ? `Pay ${formatAmount(total)}`
+                  : 'Pay'}
           </button>
         </section>
       </div>

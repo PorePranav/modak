@@ -2,7 +2,12 @@ import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
-import { getStoreStatus, STORE_SETTINGS_ID } from '../utils/storeUtils';
+import { awaitingInvoiceWhere, getInvoiceDetails } from '../utils/invoiceUtils';
+import {
+  getPauseMessage,
+  getStoreSettings,
+  STORE_SETTINGS_ID,
+} from '../utils/storeUtils';
 import { getEarliestOrderDate, toDateOnly } from '../utils/utilFunctions';
 import { OrderStatus } from '../generated/prisma/enums';
 import type { BlockedDate } from '../generated/prisma/client';
@@ -12,9 +17,9 @@ import type {
   UpdateStoreSettingsInput,
 } from '../validators/store.validations';
 
-const findUpcomingBlockedDates = () =>
+const findUpcomingBlockedDates = (minLeadDays: number) =>
   prisma.blockedDate.findMany({
-    where: { date: { gte: getEarliestOrderDate() } },
+    where: { date: { gte: getEarliestOrderDate(minLeadDays) } },
     orderBy: { date: 'asc' },
   });
 
@@ -25,15 +30,19 @@ const formatBlockedDate = ({ date, reason }: BlockedDate) => ({
 
 export const getStore = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const [storeStatus, blockedDates] = await Promise.all([
-      getStoreStatus(),
-      findUpcomingBlockedDates(),
-    ]);
+    const settings = await getStoreSettings();
+    const blockedDates = await findUpcomingBlockedDates(settings.minLeadDays);
 
     res.status(200).json({
       status: 'success',
       data: {
-        ...storeStatus,
+        isPaused: settings.isPaused,
+        pauseMessage: getPauseMessage(settings),
+        minLeadDays: settings.minLeadDays,
+        maxDeliveryDistanceKm: settings.maxDeliveryDistanceKm,
+        opensAt: settings.opensAt,
+        closesAt: settings.closesAt,
+        fssaiNumber: settings.fssaiNumber,
         blockedDates: blockedDates.map(formatBlockedDate),
       },
     });
@@ -42,26 +51,32 @@ export const getStore = catchAsync(
 
 export const getStoreAdmin = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const [settings, blockedDates] = await Promise.all([
-      prisma.storeSettings.findUnique({ where: { id: STORE_SETTINGS_ID } }),
-      findUpcomingBlockedDates(),
-    ]);
+    const {
+      id: _id,
+      updatedAt: _updatedAt,
+      ...settings
+    } = await getStoreSettings();
+    const blockedDates = await findUpcomingBlockedDates(settings.minLeadDays);
 
-    const orderCounts = await prisma.order.groupBy({
-      by: ['requestedDate'],
-      where: {
-        requestedDate: { in: blockedDates.map(({ date }) => date) },
-        paymentStatus: true,
-        status: { not: OrderStatus.REFUNDED },
-      },
-      _count: true,
-    });
+    const [orderCounts, ordersAwaitingInvoice] = await Promise.all([
+      prisma.order.groupBy({
+        by: ['requestedDate'],
+        where: {
+          requestedDate: { in: blockedDates.map(({ date }) => date) },
+          paymentStatus: true,
+          status: { not: OrderStatus.REFUNDED },
+        },
+        _count: true,
+      }),
+      prisma.order.count({ where: awaitingInvoiceWhere }),
+    ]);
 
     res.status(200).json({
       status: 'success',
       data: {
-        isPaused: settings?.isPaused ?? false,
-        pauseMessage: settings?.pauseMessage ?? '',
+        ...settings,
+        canIssueInvoices: getInvoiceDetails(settings) !== null,
+        ordersAwaitingInvoice,
         blockedDates: blockedDates.map((blockedDate) => ({
           ...formatBlockedDate(blockedDate),
           orderCount:
@@ -79,7 +94,11 @@ export const updateStoreSettings = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const input = req.body as UpdateStoreSettingsInput;
 
-    const { isPaused, pauseMessage } = await prisma.storeSettings.upsert({
+    const {
+      id: _id,
+      updatedAt: _updatedAt,
+      ...settings
+    } = await prisma.storeSettings.upsert({
       where: { id: STORE_SETTINGS_ID },
       create: { ...input, id: STORE_SETTINGS_ID },
       update: input,
@@ -87,7 +106,7 @@ export const updateStoreSettings = catchAsync(
 
     res.status(200).json({
       status: 'success',
-      data: { isPaused, pauseMessage },
+      data: settings,
     });
   },
 );
@@ -97,7 +116,8 @@ export const blockDate = catchAsync(
     const input = req.body as BlockDateInput;
     const date = new Date(input.date);
     const reason = input.reason || null;
-    const earliestDate = getEarliestOrderDate();
+    const { minLeadDays } = await getStoreSettings();
+    const earliestDate = getEarliestOrderDate(minLeadDays);
 
     if (date < earliestDate)
       return next(
