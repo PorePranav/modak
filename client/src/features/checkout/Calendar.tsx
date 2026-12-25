@@ -2,27 +2,21 @@ import DatePicker from 'react-datepicker';
 
 import '../../styles/datepicker.css';
 import type { BlockedDate } from '../../types/types';
-import {
-  fromDateOnly,
-  getEarliestOrderDate,
-  toDateOnly,
-} from '../../utils/dates';
+import { fromDateOnly, toDateOnly } from '../../utils/dates';
 
 type CalendarProps = {
   requestedDate: string;
   blockedDates: BlockedDate[];
-  minLeadDays: number;
+  earliestDate: Date;
   onChange: (requestedDate: string) => void;
 };
 
 export default function Calendar({
   requestedDate,
   blockedDates,
-  minLeadDays,
+  earliestDate,
   onChange,
 }: CalendarProps) {
-  const earliestDate = getEarliestOrderDate(minLeadDays);
-
   return (
     <DatePicker
       inline

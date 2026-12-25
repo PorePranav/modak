@@ -6,6 +6,7 @@ import type {
   AdminOrderParams,
   AdminProduct,
   AdminProductPage,
+  AdminProductParams,
   AdminStore,
   BlockDatePayload,
   CreateProductPayload,
@@ -20,7 +21,6 @@ import type {
   UpdateProductPayload,
   UpdateStorePayload,
 } from '../types/adminTypes';
-import type { ProductParams } from '../types/types';
 
 export async function fetchDashboard(): Promise<Dashboard> {
   const { data } = await api.get('/admin/dashboard');
@@ -102,9 +102,17 @@ export async function fetchProducts({
   page,
   limit,
   search,
-}: ProductParams): Promise<AdminProductPage> {
+  category,
+  show,
+}: AdminProductParams): Promise<AdminProductPage> {
   const { data } = await api.get('/admin/products', {
-    params: { page, limit, search: search || undefined },
+    params: {
+      page,
+      limit,
+      search: search || undefined,
+      category: category || undefined,
+      show: show || undefined,
+    },
   });
   return { products: data.data, total: data.total };
 }

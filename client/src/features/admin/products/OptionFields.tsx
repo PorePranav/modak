@@ -75,6 +75,19 @@ export default function OptionFields({ values, onChange }: OptionFieldsProps) {
           className={inputClass}
         />
       </div>
+      <div className="col-span-2 space-y-1.5 md:col-span-4">
+        <label htmlFor={`${id}-tallyName`} className={labelClass}>
+          Tally item name (optional, customers do not see it)
+        </label>
+        <input
+          type="text"
+          id={`${id}-tallyName`}
+          maxLength={100}
+          value={values.tallyName}
+          onChange={(e) => onChange({ ...values, tallyName: e.target.value })}
+          className={inputClass}
+        />
+      </div>
     </div>
   );
 }

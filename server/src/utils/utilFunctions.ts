@@ -151,12 +151,25 @@ export const toDateOnly = (date: Date) => date.toISOString().slice(0, 10);
 export const getTodayInIndia = (now = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
 
+const getTimeInIndia = (now: Date): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
+
 export const getEarliestOrderDate = (
   minLeadDays: number,
+  closesAt?: string,
   now = new Date(),
 ): Date => {
+  const isClosedToday =
+    minLeadDays === 0 && closesAt && getTimeInIndia(now) >= closesAt;
   const earliestDate = new Date(getTodayInIndia(now));
-  earliestDate.setUTCDate(earliestDate.getUTCDate() + minLeadDays);
+  earliestDate.setUTCDate(
+    earliestDate.getUTCDate() + (isClosedToday ? 1 : minLeadDays),
+  );
 
   return earliestDate;
 };

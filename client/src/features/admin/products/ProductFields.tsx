@@ -1,4 +1,6 @@
 import { inputClass, labelClass } from '../../../styles/classes';
+import type { ProductCategory } from '../../../types/types';
+import { categories, categoryLabels } from '../../products/categories';
 import type { ProductValues } from './productForm';
 
 type ProductFieldsProps = {
@@ -27,6 +29,46 @@ export default function ProductFields({
           className={inputClass}
         />
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <label htmlFor="marathiName" className={labelClass}>
+            Marathi name (optional)
+          </label>
+          <input
+            type="text"
+            id="marathiName"
+            lang="mr"
+            maxLength={100}
+            value={values.marathiName}
+            onChange={(e) =>
+              onChange({ ...values, marathiName: e.target.value })
+            }
+            className={inputClass}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="category" className={labelClass}>
+            Category
+          </label>
+          <select
+            id="category"
+            value={values.category}
+            onChange={(e) =>
+              onChange({
+                ...values,
+                category: e.target.value as ProductCategory,
+              })
+            }
+            className={inputClass}
+          >
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {categoryLabels[category]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       <div className="space-y-1.5">
         <label htmlFor="description" className={labelClass}>
           Description
@@ -42,7 +84,25 @@ export default function ProductFields({
           className={inputClass}
         />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-1.5">
+          <label htmlFor="minLeadDays" className={labelClass}>
+            Days of notice
+          </label>
+          <input
+            type="number"
+            id="minLeadDays"
+            required
+            min={0}
+            max={60}
+            step={1}
+            value={values.minLeadDays}
+            onChange={(e) =>
+              onChange({ ...values, minLeadDays: e.target.value })
+            }
+            className={inputClass}
+          />
+        </div>
         <div className="space-y-1.5">
           <label htmlFor="hsnCode" className={labelClass}>
             HSN code

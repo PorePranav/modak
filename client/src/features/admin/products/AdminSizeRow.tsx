@@ -17,7 +17,7 @@ export default function AdminSizeRow({
 }: AdminSizeRowProps) {
   const [isEditing, setIsEditing] = useState(false);
   const { updateProductOption, isUpdating } = useUpdateProductOption();
-  const { id, productId, label, price, isActive } = option;
+  const { id, productId, label, price, tallyName, isActive } = option;
 
   if (isEditing)
     return (
@@ -28,9 +28,12 @@ export default function AdminSizeRow({
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3">
       <div className="min-w-0 flex-1">
         <p className="font-bold wrap-break-word">{label}</p>
+        {tallyName && <p className="text-sm text-muted">Tally: {tallyName}</p>}
         {!isActive && <p className="text-sm text-muted">Hidden</p>}
       </div>
-      <p className="font-bold">{formatAmount(price)}</p>
+      <p className="font-bold">
+        {Number(price) ? formatAmount(price) : 'No price yet'}
+      </p>
       <div className="flex w-full gap-2 sm:w-auto">
         <button
           type="button"

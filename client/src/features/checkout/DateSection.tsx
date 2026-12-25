@@ -1,38 +1,47 @@
 import { lazy, Suspense } from 'react';
 
-import type { FulfilmentType } from '../../types/types';
+import type { CartItem, FulfilmentType } from '../../types/types';
 import ErrorMessage from '../../ui/ErrorMessage';
 import Skeleton from '../../ui/Skeleton';
-import { formatDate, formatDays } from '../../utils/dates';
+import {
+  formatDate,
+  formatDays,
+  getEarliestOrderDate,
+  toDateOnly,
+} from '../../utils/dates';
+import { getLongestNoticeProducts, getMinLeadDays } from '../cart/cartUi';
 import { useStore } from '../store/useStore';
 import CheckoutSection from './CheckoutSection';
 
 const Calendar = lazy(() => import('./Calendar'));
 
 type DateSectionProps = {
+  items: CartItem[];
   fulfilmentType: FulfilmentType;
   requestedDate: string;
   onChange: (requestedDate: string) => void;
 };
 
 export default function DateSection({
+  items,
   fulfilmentType,
   requestedDate,
   onChange,
 }: DateSectionProps) {
   const { store, error, refetch } = useStore();
   const blockedDates = store?.blockedDates ?? [];
+  const minLeadDays = store ? getMinLeadDays(items, store) : 0;
+  const slowProducts = store ? getLongestNoticeProducts(items, store) : [];
+  const earliestDate = getEarliestOrderDate(minLeadDays, store?.closesAt);
   const noun = fulfilmentType === 'PICKUP' ? 'Pickup' : 'Delivery';
 
   return (
     <CheckoutSection id="date" title={`${noun} date`}>
       <p className="mb-4 text-muted">
-        We make everything to order
+        {slowProducts.length > 0 &&
+          `${slowProducts.join(' and ')} ${slowProducts.length === 1 ? 'needs' : 'need'} ${formatDays(minLeadDays)} of notice. `}
         {store &&
-          (store.minLeadDays === 0
-            ? ', and can take orders for today'
-            : `, so the earliest date is ${formatDays(store.minLeadDays)} from today`)}
-        .
+          `The earliest date is ${formatDate(toDateOnly(earliestDate))}.`}
       </p>
       <div className="min-h-89.5">
         {store ? (
@@ -42,7 +51,7 @@ export default function DateSection({
             <Calendar
               requestedDate={requestedDate}
               blockedDates={blockedDates}
-              minLeadDays={store.minLeadDays}
+              earliestDate={earliestDate}
               onChange={onChange}
             />
           </Suspense>

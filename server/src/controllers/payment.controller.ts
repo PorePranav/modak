@@ -14,6 +14,7 @@ import {
   checkStoreAcceptsOrder,
   getDeliveryCharge,
   getStoreSettings,
+  getSubtotal,
 } from '../utils/storeUtils';
 import {
   getEarliestOrderDate,
@@ -185,6 +186,7 @@ const getFulfilmentDetails = async (
   userId: string,
   input: CreateOrderInput,
   settings: StoreSettings,
+  subtotal: Prisma.Decimal,
 ) => {
   if (input.fulfilmentType === FulfilmentType.PICKUP)
     return {
@@ -203,7 +205,11 @@ const getFulfilmentDetails = async (
     contactName: address.fullName,
     contactPhone: address.phoneNumber,
     deliveryCharge: new Prisma.Decimal(
-      getDeliveryCharge(settings, address.distanceFromStore.toNumber()),
+      getDeliveryCharge(
+        settings,
+        address.distanceFromStore.toNumber(),
+        subtotal,
+      ),
     ),
     deliveryAddress: {
       create: {
@@ -245,16 +251,6 @@ export const createOrder = catchAsync(
 
     const requestedDate = new Date(input.requestedDate);
     const settings = await getStoreSettings();
-    const earliestDate = getEarliestOrderDate(settings.minLeadDays);
-
-    if (requestedDate < earliestDate)
-      return next(
-        new AppError(
-          `Please choose ${toDateOnly(earliestDate)} or a later date`,
-          400,
-        ),
-      );
-
     await checkStoreAcceptsOrder(settings, requestedDate);
 
     const fetchedCart = await prisma.cart.findUnique({
@@ -274,10 +270,28 @@ export const createOrder = catchAsync(
     if (!fetchedCart || fetchedCart.items.length === 0)
       return next(new AppError('Add products to your cart first', 400));
 
+    const minLeadDays = Math.max(
+      settings.minLeadDays,
+      ...fetchedCart.items.map(
+        ({ productOption }) => productOption.product.minLeadDays,
+      ),
+    );
+    const earliestDate = getEarliestOrderDate(minLeadDays, settings.closesAt);
+
+    if (requestedDate < earliestDate)
+      return next(
+        new AppError(
+          `Please choose ${toDateOnly(earliestDate)} or a later date`,
+          400,
+        ),
+      );
+
+    const subtotal = getSubtotal(fetchedCart.items);
     const fulfilmentDetails = await getFulfilmentDetails(
       userId,
       input,
       settings,
+      subtotal,
     );
 
     if (!fulfilmentDetails)
@@ -312,11 +326,6 @@ export const createOrder = catchAsync(
         ...calculateGst(totalPrice, product.gstRate),
       };
     });
-
-    const subtotal = orderItems.reduce(
-      (total, item) => total.add(item.totalPrice),
-      new Prisma.Decimal(0),
-    );
 
     const totalAmount = subtotal.add(fulfilmentDetails.deliveryCharge);
 

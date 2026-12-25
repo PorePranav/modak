@@ -80,6 +80,7 @@ export const getCart = catchAsync(
                     description: true,
                     imageUrl: true,
                     gstRate: true,
+                    minLeadDays: true,
                     isActive: true,
                   },
                 },

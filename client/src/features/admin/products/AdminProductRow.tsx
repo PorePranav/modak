@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { cardClass, secondaryButton } from '../../../styles/classes';
 import type { AdminProduct } from '../../../types/adminTypes';
 import ProductImage from '../../../ui/ProductImage';
+import { categoryLabels } from '../../products/categories';
 import AdminSizes from './AdminSizes';
 import { useUpdateProduct } from './useUpdateProduct';
 
@@ -16,7 +17,7 @@ export default function AdminProductRow({ product }: AdminProductRowProps) {
   const [isOpen, setIsOpen] = useState(false);
   const sizesId = useId();
   const { updateProduct, isUpdating } = useUpdateProduct();
-  const { id, name, imageUrl, isActive, options } = product;
+  const { id, name, category, imageUrl, isActive, options } = product;
   const hasActiveOption = options.some((option) => option.isActive);
 
   return (
@@ -35,7 +36,8 @@ export default function AdminProductRow({ product }: AdminProductRowProps) {
           <span className="min-w-0 flex-1">
             <span className="block font-extrabold wrap-break-word">{name}</span>
             <span className="block text-muted">
-              {options.length} {options.length === 1 ? 'size' : 'sizes'}
+              {categoryLabels[category]}, {options.length}{' '}
+              {options.length === 1 ? 'size' : 'sizes'}
             </span>
             <span className="block text-sm font-bold">
               {isActive && hasActiveOption

@@ -7,6 +7,7 @@ import type {
   OrderItem,
   OrderStatus,
   Product,
+  ProductCategory,
   ProductOption,
   ProductUnit,
   User,
@@ -41,6 +42,14 @@ export type AdminOrderParams = {
   status?: string;
   fulfilmentType?: string;
   requestedDate?: string;
+};
+
+export type AdminProductParams = {
+  page: number;
+  limit: number;
+  search?: string;
+  category?: string;
+  show?: string;
 };
 
 export type AdminOrderPage = {
@@ -105,6 +114,7 @@ export type PrepList = {
 };
 
 export type AdminProductOption = ProductOption & {
+  tallyName: string | null;
   isActive: boolean;
 };
 
@@ -121,6 +131,9 @@ export type AdminProductPage = {
 
 export type ProductPayload = {
   name: string;
+  marathiName: string;
+  category: ProductCategory;
+  minLeadDays: number;
   description: string;
   hsnCode: string;
   gstRate: number;
@@ -132,6 +145,7 @@ export type ProductOptionPayload = {
   unit: ProductUnit;
   amount: number;
   price: number;
+  tallyName: string;
 };
 
 export type CreateProductPayload = ProductPayload & {
@@ -154,6 +168,7 @@ export type UpdateProductOptionPayload = {
   newOptionData: {
     label?: string;
     price?: number;
+    tallyName?: string;
     isActive?: boolean;
   };
 };
@@ -173,6 +188,7 @@ type StoreSettings = {
   deliveryFeeTiers: DeliveryFeeTier[];
   deliveryFeePerKm: number;
   maxDeliveryDistanceKm: number;
+  freeDeliveryAbove: number | null;
   minLeadDays: number;
   opensAt: string;
   closesAt: string;

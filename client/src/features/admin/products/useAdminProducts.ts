@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { fetchProducts as fetchProductsApi } from '../../../services/apiAdmin';
-import type { ProductParams } from '../../../types/types';
+import type { AdminProductParams } from '../../../types/adminTypes';
 
-export function useAdminProducts(params: ProductParams) {
+export function useAdminProducts(params: AdminProductParams) {
   const { data, isPending, isPlaceholderData, error, refetch } = useQuery({
     queryKey: ['admin', 'products', params],
     queryFn: () => fetchProductsApi(params),

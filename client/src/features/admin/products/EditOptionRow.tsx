@@ -18,7 +18,10 @@ export default function EditOptionRow({ option, onClose }: EditOptionRowProps) {
   const { id, productId, unit, amount, isActive } = option;
   const { updateProductOption, isUpdating } = useUpdateProductOption();
   const [label, setLabel] = useState(option.label);
-  const [price, setPrice] = useState(String(Number(option.price)));
+  const [price, setPrice] = useState(
+    Number(option.price) ? String(Number(option.price)) : '',
+  );
+  const [tallyName, setTallyName] = useState(option.tallyName ?? '');
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -26,7 +29,7 @@ export default function EditOptionRow({ option, onClose }: EditOptionRowProps) {
       {
         productId,
         optionId: id,
-        newOptionData: { label, price: Number(price) },
+        newOptionData: { label, price: Number(price), tallyName },
       },
       { onSuccess: onClose },
     );
@@ -64,6 +67,19 @@ export default function EditOptionRow({ option, onClose }: EditOptionRowProps) {
             step={0.01}
             value={price}
             onChange={(e) => setPrice(e.target.value)}
+            className={inputClass}
+          />
+        </div>
+        <div className="col-span-2 space-y-1.5 md:order-last md:col-span-4">
+          <label htmlFor={`tallyName-${id}`} className={labelClass}>
+            Tally item name (optional, customers do not see it)
+          </label>
+          <input
+            type="text"
+            id={`tallyName-${id}`}
+            maxLength={100}
+            value={tallyName}
+            onChange={(e) => setTallyName(e.target.value)}
             className={inputClass}
           />
         </div>

@@ -1,6 +1,15 @@
 import z from 'zod';
 
-import { ProductUnit } from '../generated/prisma/enums';
+import { ProductCategory, ProductUnit } from '../generated/prisma/enums';
+
+const optionalName = (field: string) =>
+  z
+    .string(`${field} should be text`)
+    .trim()
+    .max(100, `${field} can be at most 100 characters`)
+    .transform((name) => name || null)
+    .nullable()
+    .optional();
 
 export const createProductOptionSchema = z.object({
   label: z
@@ -17,11 +26,12 @@ export const createProductOptionSchema = z.object({
     .number('Price should be a number')
     .positive('Price should be greater than Rs. 0')
     .multipleOf(0.01, 'Price can have at most 2 decimal places'),
+  tallyName: optionalName('Tally name'),
 });
 
 // Unit and amount stay fixed: past orders point at the option
 export const updateProductOptionSchema = createProductOptionSchema
-  .pick({ label: true, price: true })
+  .pick({ label: true, price: true, tallyName: true })
   .partial()
   .extend({ isActive: z.boolean().optional() });
 
@@ -31,6 +41,16 @@ export const createProductSchema = z.object({
     .trim()
     .min(2, 'Product name should be at least 2 characters')
     .max(50, 'Product name can be at most 50 characters'),
+  marathiName: optionalName('Marathi name'),
+  category: z
+    .enum(ProductCategory, 'Please choose a valid category')
+    .optional(),
+  minLeadDays: z
+    .number('Days of notice should be a number')
+    .int('Days of notice should be a whole number')
+    .min(0, 'Days of notice cannot be negative')
+    .max(60, 'Days of notice can be at most 60')
+    .optional(),
   description: z
     .string('Please provide a valid description')
     .trim()
@@ -73,4 +93,14 @@ export const listProductsQuerySchema = z.object({
     .trim()
     .max(100, 'Search can be at most 100 characters')
     .default(''),
+  category: z.enum(ProductCategory, 'Invalid category').optional(),
 });
+
+export const listProductsAdminQuerySchema = listProductsQuerySchema.extend({
+  show: z.enum(['ON_WEBSITE', 'NOT_ON_WEBSITE'], 'Invalid filter').optional(),
+});
+
+export type ListProductsInput = z.infer<typeof listProductsQuerySchema>;
+export type ListProductsAdminInput = z.infer<
+  typeof listProductsAdminQuerySchema
+>;

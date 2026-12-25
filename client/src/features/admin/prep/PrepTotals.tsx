@@ -22,7 +22,7 @@ function countPieces(items: PrepItem[]) {
 export default function PrepTotals({ items }: PrepTotalsProps) {
   return (
     <section className={`${cardClass} p-5 sm:p-6`}>
-      <h2 className="text-lg font-extrabold">Boxes to make</h2>
+      <h2 className="text-lg font-extrabold">Packs to make</h2>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full">
           <thead className="border-b border-border text-sm text-muted">

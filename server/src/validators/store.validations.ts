@@ -59,6 +59,11 @@ export const updateStoreSettingsSchema = z
     deliveryFeeTiers: deliveryFeeTiersSchema,
     deliveryFeePerKm: wholeNumber('Fee per km', 0, 1000),
     maxDeliveryDistanceKm: wholeNumber('Delivery limit', 1, 100),
+    freeDeliveryAbove: wholeNumber(
+      'Free delivery amount',
+      0,
+      100000,
+    ).nullable(),
     minLeadDays: wholeNumber('Days of notice', 0, 60),
     opensAt: time,
     closesAt: time,

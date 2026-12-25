@@ -27,13 +27,16 @@ model User {
 }
 
 model Product {
-  id          String  @id @default(cuid())
+  id          String          @id @default(cuid())
   name        String
+  marathiName String?
   description String
+  category    ProductCategory @default(OTHER)
   imageUrl    String?
-  gstRate     Decimal @default(5) @db.Decimal(5, 2)
-  hsnCode     String  @default("210690")
-  isActive    Boolean @default(true)
+  minLeadDays Int             @default(0)
+  gstRate     Decimal         @default(5) @db.Decimal(5, 2)
+  hsnCode     String          @default("210690")
+  isActive    Boolean         @default(true)
 
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
@@ -49,6 +52,7 @@ model ProductOption {
   unit      ProductUnit
   amount    Int
   price     Decimal     @db.Decimal(10, 2)
+  tallyName String?
   isActive  Boolean     @default(true)
 
   createdAt DateTime @default(now())
@@ -225,7 +229,8 @@ model StoreSettings {
   deliveryFeeTiers      Json    @default("[{\"upToKm\":2,\"fee\":50},{\"upToKm\":5,\"fee\":65},{\"upToKm\":7,\"fee\":90},{\"upToKm\":10,\"fee\":120},{\"upToKm\":15,\"fee\":160}]")
   deliveryFeePerKm      Int     @default(10)
   maxDeliveryDistanceKm Int     @default(20)
-  minLeadDays           Int     @default(3)
+  freeDeliveryAbove     Int?    @default(1600)
+  minLeadDays           Int     @default(0)
   opensAt               String  @default("10:00")
   closesAt              String  @default("17:00")
   legalName             String?
@@ -255,6 +260,17 @@ model RateLimit {
 enum UserRole {
   ADMIN
   CUSTOMER
+}
+
+enum ProductCategory {
+  SWEETS
+  LADOO
+  CHIWDA
+  NAMKEEN
+  GIFT_BOX
+  SNACK_BOX
+  OTHER
+  FARAL
 }
 
 enum ProductUnit {

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
 import { secondaryButton } from '../../styles/classes';
+import type { ProductCategory } from '../../types/types';
 import EmptyState from '../../ui/EmptyState';
 import ErrorMessage from '../../ui/ErrorMessage';
 import Pagination from '../../ui/Pagination';
@@ -12,17 +13,19 @@ const PAGE_SIZE = 12;
 
 type ProductListProps = {
   search?: string;
+  category?: ProductCategory;
   page?: number;
   onPageChange?: (page: number) => void;
 };
 
 export default function ProductList({
   search = '',
+  category,
   page = 1,
   onPageChange,
 }: ProductListProps) {
   const { products, total, isPending, isPlaceholderData, error, refetch } =
-    useProducts({ page, limit: PAGE_SIZE, search });
+    useProducts({ page, limit: PAGE_SIZE, search, category });
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   if (isPending) return <ProductListSkeleton />;
@@ -36,7 +39,9 @@ export default function ProductList({
         linkTo={
           search
             ? `/products?search=${encodeURIComponent(search)}`
-            : '/products'
+            : category
+              ? `/products?category=${category}`
+              : '/products'
         }
         linkLabel="Go to the first page"
       />
@@ -47,6 +52,16 @@ export default function ProductList({
       <EmptyState
         title={`Nothing found for "${search}"`}
         message="Try another name, or look through everything we make."
+        linkTo="/products"
+        linkLabel="See our products"
+      />
+    );
+
+  if (products.length === 0 && category)
+    return (
+      <EmptyState
+        title="Nothing here right now"
+        message="Look through everything else we make."
         linkTo="/products"
         linkLabel="See our products"
       />

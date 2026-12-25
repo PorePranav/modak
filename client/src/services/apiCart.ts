@@ -24,3 +24,7 @@ export async function updateCartItem({
 export async function removeCartItem(cartItemId: string) {
   await api.delete(`/cart/item/${cartItemId}`);
 }
+
+export async function clearCart() {
+  await api.delete('/cart');
+}

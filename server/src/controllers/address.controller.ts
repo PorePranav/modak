@@ -7,6 +7,7 @@ import {
   checkDeliveryDistance,
   getDeliveryCharge,
   getStoreSettings,
+  getSubtotal,
 } from '../utils/storeUtils';
 import { calculateDeliveryDistance } from '../utils/utilFunctions';
 
@@ -87,6 +88,11 @@ export const getDeliveryFee = catchAsync(
     if (!fetchedAddress)
       return next(new AppError(`Address with id ${addressId} not found`, 404));
 
+    const cartItems = await prisma.cartItem.findMany({
+      where: { cart: { userId: req.user!.id } },
+      select: { quantity: true, productOption: { select: { price: true } } },
+    });
+
     const distanceFromStore = fetchedAddress.distanceFromStore.toNumber();
 
     res.status(200).json({
@@ -97,6 +103,7 @@ export const getDeliveryFee = catchAsync(
         deliveryCharge: getDeliveryCharge(
           await getStoreSettings(),
           distanceFromStore,
+          getSubtotal(cartItems),
         ),
       },
     });

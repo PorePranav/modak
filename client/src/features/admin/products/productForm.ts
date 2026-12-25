@@ -3,10 +3,13 @@ import type {
   ProductOptionPayload,
   ProductPayload,
 } from '../../../types/adminTypes';
-import type { ProductUnit } from '../../../types/types';
+import type { ProductCategory, ProductUnit } from '../../../types/types';
 
 export type ProductValues = {
   name: string;
+  marathiName: string;
+  category: ProductCategory;
+  minLeadDays: string;
   description: string;
   hsnCode: string;
   gstRate: string;
@@ -18,10 +21,14 @@ export type OptionValues = {
   unit: ProductUnit;
   amount: string;
   price: string;
+  tallyName: string;
 };
 
 export const emptyProduct: ProductValues = {
   name: '',
+  marathiName: '',
+  category: 'SWEETS',
+  minLeadDays: '0',
   description: '',
   hsnCode: '210690',
   gstRate: '5',
@@ -33,16 +40,23 @@ export const emptyOption: OptionValues = {
   unit: 'PIECE',
   amount: '',
   price: '',
+  tallyName: '',
 };
 
 export const toProductValues = ({
   name,
+  marathiName,
+  category,
+  minLeadDays,
   description,
   hsnCode,
   gstRate,
   isActive,
 }: AdminProduct): ProductValues => ({
   name,
+  marathiName: marathiName ?? '',
+  category,
+  minLeadDays: String(minLeadDays),
   description,
   hsnCode,
   gstRate: String(Number(gstRate)),
@@ -52,6 +66,7 @@ export const toProductValues = ({
 export const toProductPayload = (values: ProductValues): ProductPayload => ({
   ...values,
   gstRate: Number(values.gstRate),
+  minLeadDays: Number(values.minLeadDays),
 });
 
 export const toOptionPayload = (

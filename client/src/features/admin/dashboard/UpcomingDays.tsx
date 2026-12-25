@@ -26,7 +26,7 @@ export default function UpcomingDays({ days, today }: UpcomingDaysProps) {
                   Date
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-semibold">
-                  Boxes
+                  Packs
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-semibold">
                   Pickup

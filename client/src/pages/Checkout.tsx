@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 
 import { useAddresses } from '../features/addresses/useAddresses';
 import { useUser } from '../features/authentication/useUser';
-import { isAvailable } from '../features/cart/cartUi';
+import { getMinLeadDays, isAvailable } from '../features/cart/cartUi';
 import { useCart } from '../features/cart/useCart';
 import CheckoutSection from '../features/checkout/CheckoutSection';
 import CheckoutSkeleton from '../features/checkout/CheckoutSkeleton';
@@ -38,7 +38,11 @@ export default function Checkout() {
   const [chosenDate, setChosenDate] = useState('');
   const isDateOpen =
     store &&
-    chosenDate >= toDateOnly(getEarliestOrderDate(store.minLeadDays)) &&
+    cart &&
+    chosenDate >=
+      toDateOnly(
+        getEarliestOrderDate(getMinLeadDays(cart.items, store), store.closesAt),
+      ) &&
     !store.blockedDates.some(({ date }) => date === chosenDate);
   const requestedDate = isDateOpen ? chosenDate : '';
   const [savedContact, setContact] = useState<PickupContact>();
@@ -61,7 +65,7 @@ export default function Checkout() {
     deliveryFee,
     isLoading: isLoadingFee,
     error: feeError,
-  } = useDeliveryFee(isPickup ? undefined : address?.id);
+  } = useDeliveryFee(isPickup ? undefined : address?.id, cart?.totalCartPrice);
 
   if (earlierPayment)
     return (
@@ -174,6 +178,9 @@ export default function Checkout() {
               >
                 {store &&
                   `Up to ${store.maxDeliveryDistanceKm} km, fee by distance`}
+                {store &&
+                  store.freeDeliveryAbove !== null &&
+                  `. Free above ${formatAmount(store.freeDeliveryAbove)}`}
               </ChoiceCard>
             </div>
           </CheckoutSection>
@@ -182,6 +189,7 @@ export default function Checkout() {
             <PickupSection contact={contact} onChange={setContact} />
           )}
           <DateSection
+            items={cart.items}
             fulfilmentType={fulfilmentType}
             requestedDate={requestedDate}
             onChange={setChosenDate}
@@ -230,7 +238,9 @@ export default function Checkout() {
                 isPickup
                   ? 'Free'
                   : deliveryCharge !== undefined
-                    ? formatAmount(deliveryCharge)
+                    ? deliveryCharge === 0
+                      ? 'Free'
+                      : formatAmount(deliveryCharge)
                     : isLoadingFee
                       ? 'Checking...'
                       : 'Choose an address'

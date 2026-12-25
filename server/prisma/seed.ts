@@ -6,36 +6,12 @@ import z from 'zod';
 
 import {
   PrismaClient,
-  ProductUnit,
+  ProductCategory,
   UserRole,
 } from '../src/generated/prisma/client';
+import { products, removedProductIds } from './products';
 
 dotenv.config({ path: '.env.local', quiet: true });
-
-const products = [
-  {
-    id: 'modak',
-    name: 'Modak',
-    description: 'Modak, made to order.',
-    imageUrl: '/modak.png',
-    options: [
-      {
-        id: 'modakbox6',
-        label: 'Box of 6',
-        unit: ProductUnit.PIECE,
-        amount: 6,
-        price: '255.00',
-      },
-      {
-        id: 'modakbox4',
-        label: 'Box of 4',
-        unit: ProductUnit.PIECE,
-        amount: 4,
-        price: '170.00',
-      },
-    ],
-  },
-];
 
 const adminSchema = z.object({
   ADMIN_NAME: z.string().trim().min(2).max(50),
@@ -147,7 +123,78 @@ const seedAdmin = async (
   );
 };
 
+const updateOldModak = async (prisma: PrismaClient) => {
+  const modak = products.find(({ id }) => id === 'modak')!;
+  const { id, name, marathiName, description, category, minLeadDays } = modak;
+
+  const updatedModak = await prisma.product.updateMany({
+    where: { id, name: 'Modak', marathiName: null },
+    data: { name, marathiName, description, category, minLeadDays },
+  });
+
+  if (updatedModak.count === 0) return;
+
+  await prisma.storeSettings.updateMany({
+    where: { minLeadDays: 3 },
+    data: { minLeadDays: 0 },
+  });
+
+  console.log(
+    `Modak is now ${name}, and only modaks need ${minLeadDays} days of notice`,
+  );
+};
+
+const updateOldCategories = async (prisma: PrismaClient) => {
+  const faralCount = await prisma.product.count({
+    where: { category: ProductCategory.FARAL },
+  });
+
+  if (faralCount > 0) return;
+
+  let movedCount = 0;
+
+  for (const { id, category } of products) {
+    const { count } = await prisma.product.updateMany({
+      where: { id, category: { not: category } },
+      data: { category },
+    });
+    movedCount += count;
+  }
+
+  if (movedCount > 0)
+    console.log(`${movedCount} products moved to their new category`);
+};
+
+const removeProducts = async (prisma: PrismaClient) => {
+  const removedProducts = await prisma.product.findMany({
+    where: { id: { in: removedProductIds } },
+    include: {
+      options: { include: { _count: { select: { orderItems: true } } } },
+    },
+  });
+
+  for (const { id, name, options } of removedProducts) {
+    const wasOrdered = options.some(({ _count }) => _count.orderItems > 0);
+
+    if (wasOrdered) {
+      await prisma.product.update({ where: { id }, data: { isActive: false } });
+      console.log(`Product hidden, it has past orders: ${name}`);
+      continue;
+    }
+
+    await prisma.$transaction([
+      prisma.productOption.deleteMany({ where: { productId: id } }),
+      prisma.product.delete({ where: { id } }),
+    ]);
+    console.log(`Product removed: ${name}`);
+  }
+};
+
 const seedProducts = async (prisma: PrismaClient) => {
+  await removeProducts(prisma);
+  await updateOldModak(prisma);
+  await updateOldCategories(prisma);
+
   for (const { options, ...product } of products) {
     await prisma.product.upsert({
       where: { id: product.id },
@@ -155,20 +202,41 @@ const seedProducts = async (prisma: PrismaClient) => {
       create: product,
     });
 
-    await prisma.product.updateMany({
-      where: { id: product.id, imageUrl: null },
-      data: { imageUrl: product.imageUrl },
-    });
-
-    for (const option of options) {
-      const { label, price } = await prisma.productOption.upsert({
-        where: { id: option.id },
-        update: {},
-        create: { ...option, productId: product.id },
+    if (product.marathiName)
+      await prisma.product.updateMany({
+        where: { id: product.id, marathiName: null },
+        data: { marathiName: product.marathiName },
       });
 
-      console.log(`Product ready: ${product.name}, ${label}, Rs ${price}`);
+    if (product.imageUrl)
+      await prisma.product.updateMany({
+        where: { id: product.id, imageUrl: null },
+        data: { imageUrl: product.imageUrl },
+      });
+
+    for (const { unit, amount, tallyName, ...option } of options) {
+      const { id } = await prisma.productOption.upsert({
+        where: {
+          productId_unit_amount: { productId: product.id, unit, amount },
+        },
+        update: {},
+        create: {
+          ...option,
+          unit,
+          amount,
+          tallyName,
+          productId: product.id,
+        },
+      });
+
+      if (tallyName)
+        await prisma.productOption.updateMany({
+          where: { id, tallyName: null },
+          data: { tallyName },
+        });
     }
+
+    console.log(`Product ready: ${product.name}, ${options.length} sizes`);
   }
 };
 

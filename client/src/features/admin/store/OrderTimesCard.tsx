@@ -28,8 +28,9 @@ export default function OrderTimesCard({ store }: OrderTimesCardProps) {
     <form onSubmit={handleSubmit} className={`${cardClass} p-5 sm:p-6`}>
       <h2 className="text-lg font-extrabold">Notice and shop hours</h2>
       <p className="mt-1 text-muted">
-        Customers can choose a date only after this many days from today. Shop
-        hours are shown on the website for pickup.
+        Days of notice here apply to every product. If only some products need
+        notice, keep this at 0 and set it on those products. Same-day orders
+        stop when the shop closes.
       </p>
       <div className="mt-4 grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
         <div className="col-span-2 space-y-1.5 sm:col-span-1">

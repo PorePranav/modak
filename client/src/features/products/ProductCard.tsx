@@ -10,14 +10,18 @@ type ProductCardProps = {
   product: Product;
 };
 
+const buttonClass = `${primaryButton} mx-3 mt-3 mb-3 px-2 py-2 text-sm`;
+
 export default function ProductCard({ product }: ProductCardProps) {
   const { addToCart, isAdding } = useAddToCart();
-  const { id, name, imageUrl, options } = product;
+  const { id, name, marathiName, imageUrl, options } = product;
   const productUrl = `/products/${id}`;
   const hasSizes = options.length > 1;
 
   return (
-    <article className={`${cardClass} flex flex-col overflow-hidden`}>
+    <article
+      className={`${cardClass} row-span-6 mb-4 grid grid-rows-subgrid overflow-hidden`}
+    >
       <Link
         viewTransition
         to={productUrl}
@@ -27,47 +31,44 @@ export default function ProductCard({ product }: ProductCardProps) {
         <ProductImage
           imageUrl={imageUrl}
           name={name}
-          sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
+          sizes="(min-width: 640px) 240px, 50vw"
         />
       </Link>
 
-      <div className="flex flex-1 flex-col p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="text-lg font-extrabold">
-            <Link viewTransition to={productUrl} className="hover:text-primary">
-              {name}
-              <span className="block font-semibold text-muted">
-                {sizesLabel(options)}
-              </span>
-            </Link>
-          </h3>
-          <p className="shrink-0 text-xl font-extrabold tabular-nums">
-            {priceLabel(options)}
-          </p>
-        </div>
+      <h4 className="px-3 pt-3 leading-snug font-extrabold wrap-break-word">
+        <Link viewTransition to={productUrl} className="hover:text-primary">
+          {name}
+        </Link>
+      </h4>
+      <p lang="mr" className="px-3 text-sm font-semibold">
+        {marathiName}
+      </p>
+      <p className="px-3 text-sm text-muted">{sizesLabel(options)}</p>
+      <p className="px-3 pt-1 text-lg font-extrabold tabular-nums">
+        {priceLabel(options)}
+      </p>
 
-        {hasSizes ? (
-          <Link
-            viewTransition
-            to={productUrl}
-            aria-label={`Choose a size of ${name}`}
-            className={`${primaryButton} mt-5 w-full`}
-          >
-            Choose a size
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled={isAdding}
-            onClick={() =>
-              addToCart({ productOptionId: options[0].id, quantity: 1 })
-            }
-            className={`${primaryButton} mt-5 w-full`}
-          >
-            {isAdding ? 'Adding...' : 'Add to cart'}
-          </button>
-        )}
-      </div>
+      {hasSizes ? (
+        <Link
+          viewTransition
+          to={productUrl}
+          aria-label={`Choose a size of ${name}`}
+          className={buttonClass}
+        >
+          Choose a size
+        </Link>
+      ) : (
+        <button
+          type="button"
+          disabled={isAdding}
+          onClick={() =>
+            addToCart({ productOptionId: options[0].id, quantity: 1 })
+          }
+          className={buttonClass}
+        >
+          {isAdding ? 'Adding...' : 'Add to cart'}
+        </button>
+      )}
     </article>
   );
 }

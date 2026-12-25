@@ -15,6 +15,15 @@ export function getTodayInIndia(now = new Date()): string {
   }).format(now);
 }
 
+function getTimeInIndia(now: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
+}
+
 export function addDays(date: Date, days: number): Date {
   const newDate = new Date(date);
   newDate.setDate(newDate.getDate() + days);
@@ -24,9 +33,16 @@ export function addDays(date: Date, days: number): Date {
 
 export function getEarliestOrderDate(
   minLeadDays: number,
+  closesAt?: string,
   now = new Date(),
 ): Date {
-  return addDays(fromDateOnly(getTodayInIndia(now)), minLeadDays);
+  const isClosedToday =
+    minLeadDays === 0 && closesAt && getTimeInIndia(now) >= closesAt;
+
+  return addDays(
+    fromDateOnly(getTodayInIndia(now)),
+    isClosedToday ? 1 : minLeadDays,
+  );
 }
 
 export function formatDays(days: number): string {

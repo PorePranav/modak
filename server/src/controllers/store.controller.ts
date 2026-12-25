@@ -40,6 +40,7 @@ export const getStore = catchAsync(
         pauseMessage: getPauseMessage(settings),
         minLeadDays: settings.minLeadDays,
         maxDeliveryDistanceKm: settings.maxDeliveryDistanceKm,
+        freeDeliveryAbove: settings.freeDeliveryAbove,
         opensAt: settings.opensAt,
         closesAt: settings.closesAt,
         fssaiNumber: settings.fssaiNumber,

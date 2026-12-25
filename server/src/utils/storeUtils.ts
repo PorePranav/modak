@@ -1,6 +1,7 @@
 import AppError from './AppError';
 import { toDateOnly } from './utilFunctions';
-import type { Prisma, StoreSettings } from '../generated/prisma/client';
+import { Prisma } from '../generated/prisma/client';
+import type { StoreSettings } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
 import { deliveryFeeTiersSchema } from '../validators/store.validations';
 
@@ -46,6 +47,15 @@ export const checkStoreAcceptsOrder = async (
     );
 };
 
+export const getSubtotal = (
+  items: { quantity: number; productOption: { price: Prisma.Decimal } }[],
+) =>
+  items.reduce(
+    (total, { quantity, productOption }) =>
+      total.add(productOption.price.mul(quantity)),
+    new Prisma.Decimal(0),
+  );
+
 export const checkDeliveryDistance = (
   { maxDeliveryDistanceKm }: StoreSettings,
   deliveryDistance: number,
@@ -60,8 +70,15 @@ export const checkDeliveryDistance = (
 export const getDeliveryCharge = (
   settings: StoreSettings,
   deliveryDistance: number,
+  subtotal: Prisma.Decimal,
 ) => {
   checkDeliveryDistance(settings, deliveryDistance);
+
+  if (
+    settings.freeDeliveryAbove !== null &&
+    subtotal.gt(settings.freeDeliveryAbove)
+  )
+    return 0;
 
   const tier = deliveryFeeTiersSchema
     .parse(settings.deliveryFeeTiers)

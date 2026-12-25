@@ -21,6 +21,16 @@ export type SignupPayload = LoginPayload & {
   confirmPassword: string;
 };
 
+export type ProductCategory =
+  | 'SWEETS'
+  | 'LADOO'
+  | 'FARAL'
+  | 'CHIWDA'
+  | 'NAMKEEN'
+  | 'GIFT_BOX'
+  | 'SNACK_BOX'
+  | 'OTHER';
+
 export type ProductUnit = 'PIECE' | 'GRAM';
 
 export type ProductOption = {
@@ -35,9 +45,12 @@ export type ProductOption = {
 export type Product = {
   id: string;
   name: string;
+  marathiName: string | null;
   description: string;
+  category: ProductCategory;
   imageUrl: string | null;
   gstRate: string;
+  minLeadDays: number;
   options: ProductOption[];
 };
 
@@ -45,6 +58,7 @@ export type ProductParams = {
   page: number;
   limit: number;
   search?: string;
+  category?: ProductCategory;
 };
 
 export type ProductPage = {
@@ -67,6 +81,7 @@ export type CartItem = {
       name: string;
       description: string;
       imageUrl: string | null;
+      minLeadDays: number;
       isActive: boolean;
     };
   };
@@ -220,6 +235,7 @@ export type Store = {
   pauseMessage: string | null;
   minLeadDays: number;
   maxDeliveryDistanceKm: number;
+  freeDeliveryAbove: number | null;
   opensAt: string;
   closesAt: string;
   fssaiNumber: string | null;

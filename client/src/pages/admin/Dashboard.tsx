@@ -49,7 +49,7 @@ export default function Dashboard() {
           linkTo={`/admin/orders?date=${today}`}
         />
         <StatCard
-          label="Boxes to make"
+          label="Packs to make"
           value={boxesToMake}
           note="In all confirmed orders"
           linkTo="/admin/orders?status=CONFIRMED"

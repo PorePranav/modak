@@ -29,6 +29,9 @@ export default function DeliveryFeesCard({ store }: DeliveryFeesCardProps) {
   const [maxDistance, setMaxDistance] = useState(
     String(store.maxDeliveryDistanceKm),
   );
+  const [freeAbove, setFreeAbove] = useState(
+    String(store.freeDeliveryAbove ?? ''),
+  );
   const lastTierKm = Number(tiers.at(-1)?.upToKm);
 
   function changeTier(id: number, change: { upToKm?: string; fee?: string }) {
@@ -46,6 +49,7 @@ export default function DeliveryFeesCard({ store }: DeliveryFeesCardProps) {
       })),
       deliveryFeePerKm: Number(feePerKm),
       maxDeliveryDistanceKm: Number(maxDistance),
+      freeDeliveryAbove: freeAbove === '' ? null : Number(freeAbove),
     });
   }
 
@@ -72,6 +76,25 @@ export default function DeliveryFeesCard({ store }: DeliveryFeesCardProps) {
           onChange={(e) => setMaxDistance(e.target.value)}
           className={inputClass}
         />
+      </div>
+
+      <div className="mt-5 max-w-md space-y-1.5">
+        <label htmlFor="freeAbove" className={labelClass}>
+          Free delivery for orders above (₹)
+        </label>
+        <input
+          type="number"
+          id="freeAbove"
+          min={0}
+          max={100000}
+          step={1}
+          value={freeAbove}
+          onChange={(e) => setFreeAbove(e.target.value)}
+          className={inputClass}
+        />
+        <p className="text-sm text-muted">
+          Counts the items only. Leave this empty to always charge a fee.
+        </p>
       </div>
 
       <div className="mt-5 max-w-md">

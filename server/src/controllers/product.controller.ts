@@ -5,14 +5,25 @@ import catchAsync from '../utils/catchAsync';
 import { parseQuery } from '../utils/utilFunctions';
 import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
-import { listProductsQuerySchema } from '../validators/product.validations';
+import {
+  listProductsAdminQuerySchema,
+  listProductsQuerySchema,
+} from '../validators/product.validations';
+import type {
+  ListProductsAdminInput,
+  ListProductsInput,
+} from '../validators/product.validations';
 
 const productInclude = {
   options: { orderBy: { amount: 'asc' } },
 } satisfies Prisma.ProductInclude;
 
 const availableProductInclude = {
-  options: { where: { isActive: true }, orderBy: { amount: 'asc' } },
+  options: {
+    where: { isActive: true },
+    orderBy: { amount: 'asc' },
+    omit: { tallyName: true },
+  },
 } satisfies Prisma.ProductInclude;
 
 const availableProductWhere = {
@@ -20,7 +31,18 @@ const availableProductWhere = {
   options: { some: { isActive: true } },
 } satisfies Prisma.ProductWhereInput;
 
-const getSearchFilter = (search: string): Prisma.ProductWhereInput => ({
+const adminShowFilters: Record<
+  NonNullable<ListProductsAdminInput['show']>,
+  Prisma.ProductWhereInput
+> = {
+  ON_WEBSITE: availableProductWhere,
+  NOT_ON_WEBSITE: { NOT: availableProductWhere },
+};
+
+const getSearchFilter = (
+  search: string,
+  isAdmin: boolean,
+): Prisma.ProductWhereInput => ({
   AND: search
     .split(/\s+/)
     .filter(Boolean)
@@ -30,8 +52,17 @@ const getSearchFilter = (search: string): Prisma.ProductWhereInput => ({
       return {
         OR: [
           { name: matchesWord },
+          { marathiName: matchesWord },
           { description: matchesWord },
-          { options: { some: { isActive: true, label: matchesWord } } },
+          isAdmin
+            ? {
+                options: {
+                  some: {
+                    OR: [{ label: matchesWord }, { tallyName: matchesWord }],
+                  },
+                },
+              }
+            : { options: { some: { isActive: true, label: matchesWord } } },
         ],
       };
     }),
@@ -39,17 +70,23 @@ const getSearchFilter = (search: string): Prisma.ProductWhereInput => ({
 
 const listProducts = async (
   where: Prisma.ProductWhereInput,
-  query: unknown,
+  { page, limit, search, category }: ListProductsInput,
   include: Prisma.ProductInclude,
+  isAdmin = false,
 ) => {
-  const { page, limit, search } = parseQuery(listProductsQuerySchema, query);
-  const filter = { ...where, ...getSearchFilter(search) };
+  const filter = {
+    AND: [
+      where,
+      getSearchFilter(search, isAdmin),
+      category ? { category } : {},
+    ],
+  };
 
   const [products, total] = await prisma.$transaction([
     prisma.product.findMany({
       where: filter,
       include,
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      orderBy: [{ category: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       skip: (page - 1) * limit,
       take: limit,
     }),
@@ -61,17 +98,12 @@ const listProducts = async (
 
 export const createProduct = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { name, description, imageUrl, gstRate, hsnCode, isActive, options } =
-      req.body;
+    const { imageUrl, options, ...product } = req.body;
 
     const newProduct = await prisma.product.create({
       data: {
-        name,
-        description,
+        ...product,
         imageUrl: imageUrl || null,
-        gstRate,
-        hsnCode,
-        isActive,
         options: { create: options },
       },
       include: productInclude,
@@ -88,7 +120,7 @@ export const getAllProducts = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const { products, total, page, limit } = await listProducts(
       availableProductWhere,
-      req.query,
+      parseQuery(listProductsQuerySchema, req.query),
       availableProductInclude,
     );
 
@@ -124,10 +156,17 @@ export const getProductById = catchAsync(
 
 export const getAllProductsAdmin = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { products, total, page, limit } = await listProducts(
-      { options: { some: {} } },
+    const { show, ...query } = parseQuery(
+      listProductsAdminQuerySchema,
       req.query,
+    );
+    const { products, total, page, limit } = await listProducts(
+      {
+        AND: [{ options: { some: {} } }, show ? adminShowFilters[show] : {}],
+      },
+      query,
       productInclude,
+      true,
     );
 
     res.status(200).json({
@@ -217,6 +256,14 @@ export const updateProductOption = catchAsync(
 
     if (!fetchedOption)
       return next(new AppError(`No option with id ${optionId} found`, 404));
+
+    if (req.body.isActive && !req.body.price && fetchedOption.price.isZero())
+      return next(
+        new AppError(
+          'Add a price before you show this size on the website',
+          400,
+        ),
+      );
 
     const updatedOption = await prisma.productOption.update({
       where: { id: optionId },

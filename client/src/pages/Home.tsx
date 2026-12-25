@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-import ProductList from '../features/products/ProductList';
+import ProductBrowser from '../features/products/ProductBrowser';
 import PageLayout from '../styles/PageLayout';
 import { primaryButton } from '../styles/classes';
 import Logo from '../ui/Logo';
@@ -36,7 +36,7 @@ export default function Home() {
         </h2>
         <p className="mt-1 text-muted">All prices are GST inclusive.</p>
         <div className="mt-6">
-          <ProductList />
+          <ProductBrowser />
         </div>
       </section>
     </PageLayout>

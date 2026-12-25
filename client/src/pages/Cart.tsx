@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import CartItemRow from '../features/cart/CartItemRow';
 import CartSkeleton from '../features/cart/CartSkeleton';
 import { isAvailable } from '../features/cart/cartUi';
+import ClearCart from '../features/cart/ClearCart';
 import { useCart } from '../features/cart/useCart';
 import StoreNotice from '../features/store/StoreNotice';
 import { useStore } from '../features/store/useStore';
@@ -14,8 +15,14 @@ import PriceRow from '../ui/PriceRow';
 import { formatAmount } from '../utils/currency';
 
 export default function Cart() {
-  const { cart, isPending, error, refetch } = useCart();
+  const { cart, itemCount, isPending, error, refetch } = useCart();
   const { store } = useStore();
+  const freeDeliveryAbove = store?.freeDeliveryAbove ?? null;
+  const isDeliveryFree =
+    store &&
+    cart &&
+    freeDeliveryAbove !== null &&
+    cart.totalCartPrice > freeDeliveryAbove;
   const canCheckout = cart?.items.every(isAvailable);
 
   return (
@@ -38,11 +45,19 @@ export default function Cart() {
         />
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_22rem]">
-          <ul className={`${cardClass} divide-y divide-border px-5`}>
-            {cart.items.map((item) => (
-              <CartItemRow key={item.id} item={item} />
-            ))}
-          </ul>
+          <section className={`${cardClass} px-5`}>
+            <div className="flex items-center justify-between gap-3 border-b border-border py-2">
+              <p className="text-muted">
+                {itemCount} {itemCount === 1 ? 'item' : 'items'}
+              </p>
+              <ClearCart />
+            </div>
+            <ul className="divide-y divide-border">
+              {cart.items.map((item) => (
+                <CartItemRow key={item.id} item={item} />
+              ))}
+            </ul>
+          </section>
 
           <section className={`${cardClass} p-5 sm:p-6 lg:sticky lg:top-24`}>
             <dl className="space-y-2">
@@ -57,8 +72,12 @@ export default function Cart() {
               />
             </dl>
             <p className="mt-3 text-sm text-muted">
-              Pickup is free. If you choose delivery, you will see the fee
-              before you pay.
+              {isDeliveryFree
+                ? `Pickup is free, and so is delivery up to ${store.maxDeliveryDistanceKm} km for this order.`
+                : `Pickup is free. If you choose delivery, you will see the fee before you pay.`}
+              {!isDeliveryFree &&
+                freeDeliveryAbove !== null &&
+                ` Delivery is free for orders above ${formatAmount(freeDeliveryAbove)}.`}
             </p>
             {store?.isPaused ? (
               <StoreNotice className="mt-5" />

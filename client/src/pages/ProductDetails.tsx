@@ -51,6 +51,7 @@ export default function ProductDetails() {
       </PageLayout>
     );
 
+  const minLeadDays = Math.max(store?.minLeadDays ?? 0, product.minLeadDays);
   const option =
     product.options.find(({ id }) => id === searchParams.get('option')) ??
     product.options[0];
@@ -69,6 +70,11 @@ export default function ProductDetails() {
 
         <div>
           <h1 className={pageTitleClass}>{product.name}</h1>
+          {product.marathiName && (
+            <p lang="mr" className="mt-1 text-xl font-bold text-muted">
+              {product.marathiName}
+            </p>
+          )}
           <p className="mt-3 text-lg">{product.description}</p>
 
           <fieldset className="mt-6">
@@ -114,9 +120,8 @@ export default function ProductDetails() {
           </button>
           <p className="mt-4 text-sm text-muted">
             Prices include GST.
-            {store &&
-              store.minLeadDays > 0 &&
-              ` Order at least ${formatDays(store.minLeadDays)} before you need it.`}
+            {minLeadDays > 0 &&
+              ` Order at least ${formatDays(minLeadDays)} before you need it.`}
           </p>
         </div>
       </div>
