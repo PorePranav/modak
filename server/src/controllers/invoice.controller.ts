@@ -5,9 +5,11 @@ import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
 import {
   awaitingInvoiceWhere,
+  getInvoiceBuyer,
   getInvoiceDetails,
   issueInvoice,
 } from '../utils/invoiceUtils';
+import { ACTIVE_STATUSES } from '../utils/orderUtils';
 import { createInvoicePdf } from '../utils/invoicePdf';
 import { isUniqueConstraintError } from '../utils/prismaErrors';
 import { getStoreSettings } from '../utils/storeUtils';
@@ -18,6 +20,7 @@ const invoiceOrderInclude = {
   orderItems: true,
   deliveryAddress: true,
   invoice: true,
+  customer: true,
 } satisfies Prisma.OrderInclude;
 
 const sendPdf = (res: Response, fileName: string, pdf: Buffer) => {
@@ -46,7 +49,12 @@ export const getMyInvoice = catchAsync(
     sendPdf(
       res,
       getFileName(invoice.number),
-      await createInvoicePdf({ order, seller: invoice, issued: invoice }),
+      await createInvoicePdf({
+        order,
+        buyer: invoice,
+        seller: invoice,
+        issued: invoice,
+      }),
     );
   },
 );
@@ -73,13 +81,18 @@ export const getInvoiceAdmin = catchAsync(
       return sendPdf(
         res,
         getFileName(invoice.number),
-        await createInvoicePdf({ order, seller: invoice, issued: invoice }),
+        await createInvoicePdf({
+          order,
+          buyer: invoice,
+          seller: invoice,
+          issued: invoice,
+        }),
       );
 
-    if (!order.paymentStatus || !order.taxableValue)
+    if (!ACTIVE_STATUSES.includes(order.status) || !order.taxableValue)
       return next(
         new AppError(
-          'Only paid orders with a GST breakup can have an invoice',
+          'Only confirmed orders with a GST breakup can have an invoice',
           400,
         ),
       );
@@ -92,6 +105,7 @@ export const getInvoiceAdmin = catchAsync(
       'draft-invoice.pdf',
       await createInvoicePdf({
         order,
+        buyer: getInvoiceBuyer(order.customer),
         seller: { legalName, address: registeredAddress, gstin, fssaiNumber },
         issued: null,
       }),
@@ -108,7 +122,12 @@ export const issueMissingInvoices = catchAsync(
 
     const orders = await prisma.order.findMany({
       where: awaitingInvoiceWhere,
-      select: { id: true, taxableValue: true },
+      select: {
+        id: true,
+        taxableValue: true,
+        customerType: true,
+        customerId: true,
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: INVOICE_BATCH_SIZE,
     });

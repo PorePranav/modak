@@ -1,9 +1,24 @@
 import { Request, Response, NextFunction } from 'express';
+import type z from 'zod';
 
 import { DASHBOARD_DAYS_AHEAD } from '../config/store.config';
 import catchAsync from '../utils/catchAsync';
 import { toCsv } from '../utils/csvUtils';
-import { getGstLines, sumGst } from '../utils/gstUtils';
+import { getGstLines, getPartRefundLine, sumGst } from '../utils/gstUtils';
+import {
+  activeOrderWhere,
+  customerTypeLabels,
+  dueOrderWhere,
+  getBalanceDue,
+  getOrderNumber,
+  isStaffOrder,
+  openOrderWhere,
+  partRefundWhere,
+  paymentMethodLabels,
+  sourceLabels,
+  staffOrderWhere,
+  statusLabels,
+} from '../utils/orderUtils';
 import { createSalesReportPdf } from '../utils/salesReportPdf';
 import { getReportBreakdown } from '../utils/salesReportUtils';
 import {
@@ -13,32 +28,42 @@ import {
 } from '../utils/utilFunctions';
 import {
   FulfilmentType,
+  OrderSource,
   OrderStatus,
   PaymentStatus,
   ProductUnit,
 } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
-import { openOrderWhere } from './order.controller';
 import { prepListQuerySchema } from '../validators/order.validations';
 import { salesReportQuerySchema } from '../validators/report.validations';
 
-const soldOrderWhere = {
-  paymentStatus: true,
-  status: { not: OrderStatus.REFUNDED },
-} satisfies Prisma.OrderWhereInput;
-
 const getSales = async (fromDate: string) => {
-  const { _sum, _count } = await prisma.order.aggregate({
-    where: {
-      ...soldOrderWhere,
-      createdAt: { gte: new Date(`${fromDate}T00:00:00+05:30`) },
-    },
-    _sum: { totalAmount: true },
-    _count: true,
-  });
+  const from = new Date(`${fromDate}T00:00:00+05:30`);
 
-  return { amount: _sum.totalAmount ?? 0, orders: _count };
+  const where = { ...activeOrderWhere, createdAt: { gte: from } };
+
+  const [{ _sum, _count }, partRefunds] = await Promise.all([
+    prisma.order.aggregate({
+      where,
+      _sum: { totalAmount: true },
+      _count: true,
+    }),
+    prisma.payment.aggregate({
+      where: {
+        ...partRefundWhere,
+        order: { ...partRefundWhere.order, ...where },
+      },
+      _sum: { amount: true },
+    }),
+  ]);
+
+  return {
+    amount: (_sum.totalAmount ?? new Prisma.Decimal(0)).add(
+      partRefunds._sum.amount ?? 0,
+    ),
+    orders: _count,
+  };
 };
 
 const getUpcomingDays = async (today: Date) => {
@@ -46,7 +71,7 @@ const getUpcomingDays = async (today: Date) => {
   lastDay.setUTCDate(lastDay.getUTCDate() + DASHBOARD_DAYS_AHEAD);
 
   const orders = await prisma.order.findMany({
-    where: { ...soldOrderWhere, requestedDate: { gte: today, lte: lastDay } },
+    where: { ...activeOrderWhere, requestedDate: { gte: today, lte: lastDay } },
     select: {
       requestedDate: true,
       fulfilmentType: true,
@@ -88,13 +113,15 @@ export const getDashboard = catchAsync(
       dueToday,
       overdue,
       paymentIssues,
+      moneyDue,
+      moneyToReturn,
     ] = await Promise.all([
       getSales(todayInIndia),
       getSales(`${todayInIndia.slice(0, 7)}-01`),
       getUpcomingDays(today),
       prisma.orderItem.aggregate({
         where: {
-          order: { paymentStatus: true, status: OrderStatus.CONFIRMED },
+          order: { status: OrderStatus.CONFIRMED },
         },
         _sum: { quantity: true },
       }),
@@ -107,11 +134,35 @@ export const getDashboard = catchAsync(
       }),
       prisma.order.findMany({
         where: {
+          source: OrderSource.WEBSITE,
           paymentStatus: false,
           status: { not: OrderStatus.REFUNDED },
           payments: { some: { status: PaymentStatus.SUCCESS } },
         },
         select: { id: true, contactName: true, totalAmount: true },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.order.aggregate({
+        where: dueOrderWhere,
+        _sum: { totalAmount: true, amountPaid: true },
+        _count: true,
+      }),
+      prisma.order.findMany({
+        where: {
+          ...staffOrderWhere,
+          OR: [
+            { status: OrderStatus.CANCELLED, amountPaid: { gt: 0 } },
+            { amountPaid: { gt: prisma.order.fields.totalAmount } },
+          ],
+        },
+        select: {
+          id: true,
+          contactName: true,
+          source: true,
+          status: true,
+          totalAmount: true,
+          amountPaid: true,
+        },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
@@ -125,6 +176,17 @@ export const getDashboard = catchAsync(
         boxesToMake: toMake._sum.quantity ?? 0,
         openOrders: { total: openOrders, dueToday, overdue },
         paymentIssues,
+        moneyDue: {
+          amount: (moneyDue._sum.totalAmount ?? new Prisma.Decimal(0)).sub(
+            moneyDue._sum.amountPaid ?? 0,
+          ),
+          orders: moneyDue._count,
+        },
+        moneyToReturn: moneyToReturn.map((order) => ({
+          id: order.id,
+          contactName: order.contactName,
+          amount: getBalanceDue(order).neg(),
+        })),
       },
     });
   },
@@ -132,16 +194,23 @@ export const getDashboard = catchAsync(
 
 export const getPrepList = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { date } = parseQuery(prepListQuerySchema, req.query);
+    const { from, to, show } = parseQuery(prepListQuerySchema, req.query);
 
     const orders = await prisma.order.findMany({
-      where: { ...soldOrderWhere, requestedDate: new Date(date) },
+      where: {
+        ...(show === 'TO_MAKE'
+          ? { status: OrderStatus.CONFIRMED }
+          : activeOrderWhere),
+        requestedDate: { gte: new Date(from), lte: new Date(to) },
+      },
       select: {
         id: true,
         status: true,
         fulfilmentType: true,
+        requestedDate: true,
         contactName: true,
         contactPhone: true,
+        notes: true,
         deliveryAddress: { select: { area: true } },
         orderItems: {
           select: {
@@ -150,17 +219,24 @@ export const getPrepList = catchAsync(
             productName: true,
             optionLabel: true,
             quantity: true,
-            productOption: { select: { unit: true, amount: true } },
+            productOption: {
+              select: { unit: true, amount: true, productId: true },
+            },
           },
         },
       },
-      orderBy: [{ fulfilmentType: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [
+        { requestedDate: 'asc' },
+        { fulfilmentType: 'asc' },
+        { createdAt: 'asc' },
+      ],
     });
 
     const items = new Map<
       string,
       {
         productOptionId: string;
+        productId: string;
         productName: string;
         optionLabel: string;
         unit: ProductUnit;
@@ -195,7 +271,8 @@ export const getPrepList = catchAsync(
     res.status(200).json({
       status: 'success',
       data: {
-        date,
+        from,
+        to,
         items: [...items.values()].sort(
           (a, b) =>
             a.productName.localeCompare(b.productName) || a.amount - b.amount,
@@ -206,21 +283,42 @@ export const getPrepList = catchAsync(
   },
 );
 
-const getReportWhere = (from: string, to: string) => {
+type ReportQuery = z.infer<typeof salesReportQuerySchema>;
+
+const getReportRange = ({ from, to }: ReportQuery) => {
   const lastMoment = new Date(`${to}T00:00:00+05:30`);
   lastMoment.setUTCDate(lastMoment.getUTCDate() + 1);
 
-  const range = { gte: new Date(`${from}T00:00:00+05:30`), lt: lastMoment };
+  return { gte: new Date(`${from}T00:00:00+05:30`), lt: lastMoment };
+};
+
+const getReportWhere = (query: ReportQuery) => {
+  const { customerType } = query;
+  const range = getReportRange(query);
 
   return {
     sales: {
-      paymentStatus: true,
-      OR: [{ confirmedAt: range }, { confirmedAt: null, createdAt: range }],
+      customerType,
+      OR: [
+        {
+          source: OrderSource.WEBSITE,
+          paymentStatus: true,
+          OR: [{ confirmedAt: range }, { confirmedAt: null, createdAt: range }],
+        },
+        { ...staffOrderWhere, confirmedAt: range },
+      ],
     },
     refunds: {
-      paymentStatus: true,
-      status: OrderStatus.REFUNDED,
-      OR: [{ refundedAt: range }, { refundedAt: null, updatedAt: range }],
+      customerType,
+      OR: [
+        {
+          source: OrderSource.WEBSITE,
+          paymentStatus: true,
+          status: OrderStatus.REFUNDED,
+          OR: [{ refundedAt: range }, { refundedAt: null, updatedAt: range }],
+        },
+        { ...staffOrderWhere, cancelledAt: range },
+      ],
     },
   } satisfies Record<string, Prisma.OrderWhereInput>;
 };
@@ -233,6 +331,7 @@ const sumOrders = async (where: Prisma.OrderWhereInput) => {
       taxableValue: true,
       cgstAmount: true,
       sgstAmount: true,
+      roundOff: true,
     },
     _count: true,
   });
@@ -243,12 +342,14 @@ const sumOrders = async (where: Prisma.OrderWhereInput) => {
     taxableValue: _sum.taxableValue?.toNumber() ?? 0,
     cgstAmount: _sum.cgstAmount?.toNumber() ?? 0,
     sgstAmount: _sum.sgstAmount?.toNumber() ?? 0,
+    roundOff: _sum.roundOff?.toNumber() ?? 0,
   };
 };
 
 const reportOrderInclude = {
   orderItems: true,
   invoice: true,
+  customer: { select: { gstin: true } },
   payments: { where: { status: PaymentStatus.SUCCESS } },
 } satisfies Prisma.OrderInclude;
 
@@ -257,12 +358,11 @@ type ReportOrder = Prisma.OrderGetPayload<{
 }>;
 
 const getReportOrders = async <Include extends Prisma.OrderInclude>(
-  from: string,
-  to: string,
+  query: ReportQuery,
   include: Include,
   extraWhere: Prisma.OrderWhereInput = { taxableValue: { not: null } },
 ) => {
-  const where = getReportWhere(from, to);
+  const where = getReportWhere(query);
 
   return prisma.$transaction([
     prisma.order.findMany({
@@ -279,7 +379,12 @@ const getReportOrders = async <Include extends Prisma.OrderInclude>(
 const toReportEntries = <
   Order extends Pick<
     ReportOrder,
-    'confirmedAt' | 'createdAt' | 'refundedAt' | 'updatedAt'
+    | 'source'
+    | 'cancelledAt'
+    | 'confirmedAt'
+    | 'createdAt'
+    | 'refundedAt'
+    | 'updatedAt'
   >,
 >([sales, refunds]: Order[][]) =>
   [
@@ -291,12 +396,64 @@ const toReportEntries = <
     ...refunds.map((order) => ({
       order,
       type: 'Refund' as const,
-      date: order.refundedAt ?? order.updatedAt,
+      date:
+        (isStaffOrder(order) ? order.cancelledAt : order.refundedAt) ??
+        order.updatedAt,
     })),
   ].sort((a, b) => a.date.getTime() - b.date.getTime());
 
-const getReport = async (from: string, to: string) => {
-  const where = getReportWhere(from, to);
+const getPartRefunds = async (query: ReportQuery) => {
+  const refunds = await prisma.payment.findMany({
+    where: {
+      ...partRefundWhere,
+      paymentTime: getReportRange(query),
+      order: { ...partRefundWhere.order, customerType: query.customerType },
+    },
+    include: { order: { include: reportOrderInclude } },
+    orderBy: { paymentTime: 'asc' },
+  });
+
+  return refunds.map(({ order, amount, paymentTime, reference }) => ({
+    order,
+    reference,
+    date: paymentTime,
+    line: getPartRefundLine(order, amount),
+  }));
+};
+
+type PartRefund = Awaited<ReturnType<typeof getPartRefunds>>[number];
+
+const addPartRefunds = (
+  refunds: Awaited<ReturnType<typeof sumOrders>>,
+  partRefunds: PartRefund[],
+) => {
+  const sum = (getAmount: (line: PartRefund['line']) => Prisma.Decimal) =>
+    partRefunds.reduce(
+      (total, { line }) => total.add(getAmount(line)),
+      new Prisma.Decimal(0),
+    );
+  const add = (amount: number, extra: Prisma.Decimal) =>
+    extra.add(amount).toNumber();
+  const halfGst = sum((line) => line.halfGst);
+
+  return {
+    ...refunds,
+    orders: refunds.orders + partRefunds.length,
+    totalAmount: add(
+      refunds.totalAmount,
+      sum((line) => line.total),
+    ),
+    taxableValue: add(
+      refunds.taxableValue,
+      sum((line) => line.taxableValue),
+    ),
+    cgstAmount: add(refunds.cgstAmount, halfGst),
+    sgstAmount: add(refunds.sgstAmount, halfGst),
+  };
+};
+
+const getReport = async (query: ReportQuery, partRefunds: PartRefund[]) => {
+  const where = getReportWhere(query);
   const withGst = { taxableValue: { not: null } };
   const withoutGst = { taxableValue: null };
 
@@ -306,32 +463,43 @@ const getReport = async (from: string, to: string) => {
       sumOrders({ ...where.refunds, ...withGst }),
       sumOrders({ ...where.sales, ...withoutGst }),
       sumOrders({ ...where.refunds, ...withoutGst }),
-      getReportOrders(from, to, { orderItems: true }),
+      getReportOrders(query, { orderItems: true }),
     ]);
 
+  const taxedPartRefunds = partRefunds.filter(
+    ({ order }) => order.taxableValue,
+  );
+
   return {
-    from,
-    to,
+    ...query,
     sales,
-    refunds,
+    refunds: addPartRefunds(refunds, taxedPartRefunds),
+    partRefunds: taxedPartRefunds.length,
     withoutGst: {
       sales: salesWithoutGst.orders,
-      refunds: refundsWithoutGst.orders,
+      refunds:
+        refundsWithoutGst.orders + partRefunds.length - taxedPartRefunds.length,
     },
-    ...getReportBreakdown(toReportEntries(orders)),
+    ...getReportBreakdown(toReportEntries(orders), taxedPartRefunds),
   };
 };
 
 export const getSalesReport = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { from, to } = parseQuery(salesReportQuerySchema, req.query);
+    const query = parseQuery(salesReportQuerySchema, req.query);
 
     res.status(200).json({
       status: 'success',
-      data: await getReport(from, to),
+      data: await getReport(query, await getPartRefunds(query)),
     });
   },
 );
+
+const getReportFileName = (
+  { from, to, customerType }: ReportQuery,
+  extension: 'csv' | 'pdf',
+) =>
+  `${customerType ? `${customerType.toLowerCase()}-` : ''}sales-${from}-to-${to}.${extension}`;
 
 const csvHeader = [
   'Type',
@@ -343,29 +511,81 @@ const csvHeader = [
   'Invoice date',
   'Order number',
   'Customer',
+  'Customer type',
+  'Customer GSTIN',
   'Order type',
+  'Order from',
   'Items',
   'HSN',
   'GST rate (%)',
   'Taxable value',
   'CGST',
   'SGST',
+  'Round off',
   'Total',
-  'Razorpay payment ID',
+  'Payment status',
+  'Balance due',
+  'Payment method',
+  'Payment reference',
   'Note',
 ];
 
 const directionLabels = { Sale: 'Incoming', Refund: 'Outgoing' } as const;
 
-const statusLabels: Record<OrderStatus, string> = {
-  PENDING: 'Pending',
-  CONFIRMED: 'Confirmed',
-  READY_FOR_PICKUP: 'Ready for pickup',
-  PICKED_UP: 'Picked up',
-  OUT_FOR_DELIVERY: 'Out for delivery',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
-  REFUNDED: 'Refunded',
+const getPaymentLabel = (order: ReportOrder) => {
+  if (!isStaffOrder(order)) return 'Paid';
+  if (order.amountPaid.lte(0)) return 'Unpaid';
+
+  return order.paymentStatus ? 'Paid' : 'Part paid';
+};
+
+const getDirection = (order: ReportOrder, type: 'Sale' | 'Refund') =>
+  isStaffOrder(order) && (type === 'Refund' || order.amountPaid.lte(0))
+    ? ''
+    : directionLabels[type];
+
+const getTypeLabel = (order: ReportOrder, type: 'Sale' | 'Refund') =>
+  isStaffOrder(order) && type === 'Refund' ? 'Cancelled sale' : type;
+
+const formatCsvDate = (date: Date) =>
+  getTodayInIndia(date).split('-').reverse().join('/');
+
+const getPayments = (order: ReportOrder) =>
+  isStaffOrder(order)
+    ? order.payments
+    : order.payments.filter(({ amount }) => amount.isPositive());
+
+const getPartRefundCsvRow = ({ order, line, date, reference }: PartRefund) => {
+  const gstLines = order.taxableValue ? getGstLines(order) : [];
+  const { taxableValue, halfGst, total } = line;
+
+  return [
+    'Refund',
+    directionLabels.Refund,
+    formatCsvDate(date),
+    statusLabels[order.status],
+    formatCsvDate(date),
+    order.invoice?.number ?? '',
+    order.invoice ? formatCsvDate(order.invoice.issuedAt) : '',
+    getOrderNumber(order.id),
+    order.contactName,
+    customerTypeLabels[order.customerType],
+    order.invoice?.buyerGstin ?? order.customer?.gstin ?? '',
+    order.fulfilmentType === FulfilmentType.PICKUP ? 'Pickup' : 'Delivery',
+    sourceLabels[order.source],
+    line.description,
+    [...new Set(gstLines.map(({ hsnCode }) => hsnCode))].join(' '),
+    [...new Set(gstLines.map(({ gstRate }) => gstRate.toNumber()))].join(' '),
+    ...(order.taxableValue
+      ? [taxableValue.toNumber(), halfGst.toNumber(), halfGst.toNumber(), 0]
+      : ['', '', '', '']),
+    total.toNumber(),
+    getPaymentLabel(order),
+    0,
+    paymentMethodLabels.RAZORPAY,
+    reference ?? '',
+    order.taxableValue ? '' : 'No GST breakup saved',
+  ];
 };
 
 const getCsvRows = (
@@ -376,30 +596,47 @@ const getCsvRows = (
   const allLines = getGstLines(order);
   const linesByRate = new Map<number, typeof allLines>();
 
-  const getRow = (lines: typeof allLines, taxCells: (string | number)[]) => [
-    type,
-    directionLabels[type],
-    getTodayInIndia(date),
+  const getRow = (
+    lines: typeof allLines,
+    taxCells: (string | number)[],
+    isFirstRow = true,
+  ) => [
+    getTypeLabel(order, type),
+    getDirection(order, type),
+    formatCsvDate(date),
     statusLabels[order.status],
     order.status === OrderStatus.REFUNDED
-      ? getTodayInIndia(order.refundedAt ?? order.updatedAt)
+      ? formatCsvDate(order.refundedAt ?? order.updatedAt)
       : '',
     order.invoice?.number ?? '',
-    order.invoice ? getTodayInIndia(order.invoice.issuedAt) : '',
-    order.id.slice(-8).toUpperCase(),
+    order.invoice ? formatCsvDate(order.invoice.issuedAt) : '',
+    getOrderNumber(order.id),
     order.contactName,
+    customerTypeLabels[order.customerType],
+    order.invoice?.buyerGstin ?? order.customer?.gstin ?? '',
     order.fulfilmentType === FulfilmentType.PICKUP ? 'Pickup' : 'Delivery',
+    sourceLabels[order.source],
     lines
       .map(({ quantity, description }) => `${quantity} x ${description}`)
       .join('; '),
     ...taxCells,
-    order.payments.map(({ razorpayPaymentId }) => razorpayPaymentId).join(' '),
+    getPaymentLabel(order),
+    isFirstRow ? getBalanceDue(order).toNumber() : 0,
+    [
+      ...new Set(
+        getPayments(order).map(({ method }) => paymentMethodLabels[method]),
+      ),
+    ].join(', '),
+    getPayments(order)
+      .map(({ razorpayPaymentId, reference }) => razorpayPaymentId ?? reference)
+      .filter(Boolean)
+      .join(' '),
     order.taxableValue ? '' : 'No GST breakup saved',
   ];
 
   if (!order.taxableValue)
     return [
-      getRow(allLines, ['', '', '', '', '', order.totalAmount.toNumber()]),
+      getRow(allLines, ['', '', '', '', '', '', order.totalAmount.toNumber()]),
     ];
 
   for (const line of allLines) {
@@ -407,73 +644,102 @@ const getCsvRows = (
     linesByRate.set(gstRate, [...(linesByRate.get(gstRate) ?? []), line]);
   }
 
-  return [...linesByRate].map(([gstRate, lines]) => {
+  return [...linesByRate].map(([gstRate, lines], index) => {
     const { taxableValue, cgstAmount, sgstAmount } = sumGst(
       lines.map((line) => ({
         taxableValue: line.taxableValue,
         gstAmount: line.halfGst.mul(2),
       })),
     );
-    const total = taxableValue.add(cgstAmount).add(sgstAmount);
+    const roundOff = index === 0 ? order.roundOff : new Prisma.Decimal(0);
+    const total = taxableValue.add(cgstAmount).add(sgstAmount).add(roundOff);
 
-    return getRow(lines, [
-      [...new Set(lines.map(({ hsnCode }) => hsnCode))].join(' '),
-      gstRate,
-      taxableValue.toNumber(),
-      cgstAmount.toNumber(),
-      sgstAmount.toNumber(),
-      total.toNumber(),
-    ]);
+    return getRow(
+      lines,
+      [
+        [...new Set(lines.map(({ hsnCode }) => hsnCode))].join(' '),
+        gstRate,
+        taxableValue.toNumber(),
+        cgstAmount.toNumber(),
+        sgstAmount.toNumber(),
+        roundOff.toNumber(),
+        total.toNumber(),
+      ],
+      index === 0,
+    );
   });
 };
 
 export const getSalesReportCsv = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { from, to } = parseQuery(salesReportQuerySchema, req.query);
-    const entries = toReportEntries(
-      await getReportOrders(from, to, reportOrderInclude, {}),
-    );
+    const query = parseQuery(salesReportQuerySchema, req.query);
+    const [orders, partRefunds] = await Promise.all([
+      getReportOrders(query, reportOrderInclude, {}),
+      getPartRefunds(query),
+    ]);
+    const rows = [
+      ...toReportEntries(orders).map(({ order, type, date }) => ({
+        date,
+        cells: getCsvRows(order, type, date),
+      })),
+      ...partRefunds.map((refund) => ({
+        date: refund.date,
+        cells: [getPartRefundCsvRow(refund)],
+      })),
+    ].sort((a, b) => a.date.getTime() - b.date.getTime());
 
     res
-      .attachment(`sales-${from}-to-${to}.csv`)
+      .attachment(getReportFileName(query, 'csv'))
       .set('Cache-Control', 'private, no-store')
-      .send(
-        toCsv([
-          csvHeader,
-          ...entries.flatMap(({ order, type, date }) =>
-            getCsvRows(order, type, date),
-          ),
-        ]),
-      );
+      .send(toCsv([csvHeader, ...rows.flatMap(({ cells }) => cells)]));
   },
 );
 
 export const getSalesReportPdf = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { from, to } = parseQuery(salesReportQuerySchema, req.query);
+    const query = parseQuery(salesReportQuerySchema, req.query);
+    const partRefunds = await getPartRefunds(query);
     const [report, orders] = await Promise.all([
-      getReport(from, to),
-      getReportOrders(from, to, { invoice: { select: { number: true } } }, {}),
+      getReport(query, partRefunds),
+      getReportOrders(query, reportOrderInclude, {}),
     ]);
 
     const pdf = await createSalesReportPdf({
       report,
-      transactions: toReportEntries(orders).map(({ order, type, date }) => ({
-        date,
-        direction: directionLabels[type],
-        orderNumber: order.id.slice(-8).toUpperCase(),
-        status: statusLabels[order.status],
-        invoiceNumber: order.invoice?.number ?? '',
-        customer: order.contactName,
-        taxableValue: order.taxableValue,
-        cgstAmount: order.cgstAmount,
-        sgstAmount: order.sgstAmount,
-        totalAmount: order.totalAmount,
-      })),
+      transactions: [
+        ...toReportEntries(orders).map(({ order, type, date }) => ({
+          order,
+          date,
+          direction:
+            getDirection(order, type) ||
+            (type === 'Refund' ? 'Cancelled' : 'Unpaid'),
+          taxableValue: order.taxableValue,
+          cgstAmount: order.cgstAmount,
+          sgstAmount: order.sgstAmount,
+          totalAmount: order.totalAmount,
+        })),
+        ...partRefunds.map(({ order, date, line }) => ({
+          order,
+          date,
+          direction: directionLabels.Refund,
+          taxableValue: order.taxableValue && line.taxableValue,
+          cgstAmount: order.taxableValue && line.halfGst,
+          sgstAmount: order.taxableValue && line.halfGst,
+          totalAmount: line.total,
+        })),
+      ]
+        .sort((a, b) => a.date.getTime() - b.date.getTime())
+        .map(({ order, ...transaction }) => ({
+          ...transaction,
+          orderNumber: getOrderNumber(order.id),
+          status: statusLabels[order.status],
+          invoiceNumber: order.invoice?.number ?? '',
+          customer: order.contactName,
+        })),
     });
 
     res
-      .attachment(`sales-${from}-to-${to}.pdf`)
+      .attachment(getReportFileName(query, 'pdf'))
       .set('Cache-Control', 'private, no-store')
       .send(pdf);
   },

@@ -6,17 +6,23 @@ import { fetchInvoice } from '../../../services/apiAdmin';
 import { cardClass, secondaryButton } from '../../../styles/classes';
 import type { AdminOrder } from '../../../types/adminTypes';
 import { formatDateTime } from '../../../utils/dates';
+import { useUser } from '../../authentication/useUser';
 import { invoiceFileName } from '../../orders/orderUi';
+import { isStaffOrder } from './adminOrderUi';
 
 type InvoiceCardProps = {
   order: AdminOrder;
 };
 
 export default function InvoiceCard({ order }: InvoiceCardProps) {
-  const { id, invoice, paymentStatus, taxableValue } = order;
+  const { id, invoice, status, paymentStatus, taxableValue } = order;
+  const { user } = useUser();
   const { download, isDownloading } = useDownload();
 
-  if (!paymentStatus) return null;
+  const isStaff = isStaffOrder(order);
+
+  if (!invoice && (isStaff ? status === 'CANCELLED' : !paymentStatus))
+    return null;
 
   return (
     <section className={`${cardClass} p-5 sm:p-6`}>
@@ -27,18 +33,29 @@ export default function InvoiceCard({ order }: InvoiceCardProps) {
           <span className="block text-sm text-muted">
             Issued on {formatDateTime(invoice.issuedAt)}
           </span>
+          {invoice.cancelledAt && (
+            <span className="block font-bold text-danger">
+              Cancelled on {formatDateTime(invoice.cancelledAt)}
+            </span>
+          )}
         </p>
       ) : taxableValue ? (
         <p className="mt-1 text-muted">
           No invoice yet.{' '}
-          <Link
-            viewTransition
-            to="/admin/store#invoice-details"
-            className="font-bold text-primary underline-offset-4 hover:underline"
-          >
-            Go to invoice details
-          </Link>{' '}
-          to issue it.
+          {user?.role === 'ADMIN' ? (
+            <>
+              <Link
+                viewTransition
+                to="/admin/store#invoice-details"
+                className="font-bold text-primary underline-offset-4 hover:underline"
+              >
+                Go to invoice details
+              </Link>{' '}
+              to issue it.
+            </>
+          ) : (
+            'An admin has to fill in the invoice details first.'
+          )}
         </p>
       ) : (
         <p className="mt-1 text-muted">

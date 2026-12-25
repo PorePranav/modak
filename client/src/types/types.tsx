@@ -2,7 +2,7 @@ export type Props = {
   children: React.ReactNode;
 };
 
-export type UserRole = 'ADMIN' | 'CUSTOMER';
+export type UserRole = 'ADMIN' | 'OPERATOR' | 'CUSTOMER';
 
 export type User = {
   id: string;
@@ -170,6 +170,7 @@ export type VerifyPaymentPayload = {
 export type OrderStatus =
   | 'PENDING'
   | 'CONFIRMED'
+  | 'PACKED'
   | 'READY_FOR_PICKUP'
   | 'PICKED_UP'
   | 'OUT_FOR_DELIVERY'
@@ -184,18 +185,24 @@ export type OrderItem = {
   quantity: number;
   unitPrice: string;
   totalPrice: string;
+  discountPercent: string | null;
   gstRate: string | null;
   productOption: { product: { id: string; imageUrl: string | null } };
 };
 
-export type OrderAddress = Pick<
-  Address,
-  'flatNumber' | 'buildingName' | 'roadName' | 'area' | 'postalCode'
->;
+export type OrderAddress = {
+  fullAddress?: string | null;
+  flatNumber: string | null;
+  buildingName: string | null;
+  roadName: string | null;
+  area: string;
+  postalCode: string | null;
+};
 
 export type Invoice = {
   number: string;
   issuedAt: string;
+  cancelledAt: string | null;
 };
 
 export type Order = {
@@ -206,7 +213,9 @@ export type Order = {
   contactName: string;
   contactPhone: string;
   subtotal: string;
+  discountAmount: string;
   deliveryCharge: string;
+  roundOff: string;
   totalAmount: string;
   taxableValue: string | null;
   cgstAmount: string | null;
@@ -230,14 +239,23 @@ export type BlockedDate = {
   reason: string | null;
 };
 
+export type DeliveryFeeTier = {
+  upToKm: number;
+  fee: number;
+};
+
 export type Store = {
   isPaused: boolean;
   pauseMessage: string | null;
   minLeadDays: number;
   maxDeliveryDistanceKm: number;
   freeDeliveryAbove: number | null;
+  deliveryFeeTiers: DeliveryFeeTier[];
+  deliveryFeePerKm: number;
   opensAt: string;
   closesAt: string;
+  legalName: string | null;
+  registeredAddress: string | null;
   fssaiNumber: string | null;
   blockedDates: BlockedDate[];
 };

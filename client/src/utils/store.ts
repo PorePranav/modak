@@ -11,3 +11,4 @@ export const STORE_ADDRESS =
   'Shed No. 1, Sharada Industrial Estate, Nityanand Hall Lane, Sinhgad Road, Vitthalwadi, Hingne Khurd, Pune 411051';
 export const STORE_PHONE = '9881763116';
 export const STORE_EMAIL = 'gokhalebandhu7@gmail.com';
+export const GRIEVANCE_OFFICER_NAME = '';

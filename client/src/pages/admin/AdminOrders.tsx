@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import AdminPage from '../../features/admin/AdminPage';
 import AdminSkeleton from '../../features/admin/AdminSkeleton';
@@ -7,6 +7,7 @@ import OrderFilters, {
   type OrderFilterValues,
 } from '../../features/admin/orders/OrderFilters';
 import { useAdminOrders } from '../../features/admin/orders/useAdminOrders';
+import { primaryButton } from '../../styles/classes';
 import EmptyState from '../../ui/EmptyState';
 import ErrorMessage from '../../ui/ErrorMessage';
 import Pagination from '../../ui/Pagination';
@@ -22,6 +23,9 @@ export default function AdminOrders() {
     status: searchParams.get('status') ?? '',
     fulfilmentType: searchParams.get('type') ?? '',
     date: searchParams.get('date') ?? '',
+    source: searchParams.get('source') ?? '',
+    customerType: searchParams.get('customers') ?? '',
+    payment: searchParams.get('payment') ?? '',
   };
 
   const { orders, total, isPending, isPlaceholderData, error, refetch } =
@@ -32,28 +36,54 @@ export default function AdminOrders() {
       status: filters.status,
       fulfilmentType: filters.fulfilmentType,
       requestedDate: filters.date,
+      source: filters.source,
+      customerType: filters.customerType,
+      payment: filters.payment,
     });
 
-  function applyFilters(newFilters: Partial<OrderFilterValues>, newPage = 1) {
-    const { search, status, fulfilmentType, date } = {
-      ...filters,
-      ...newFilters,
-    };
+  function applyFilters(
+    newFilters: Partial<OrderFilterValues>,
+    newPage = 1,
+    replace = false,
+  ) {
+    const {
+      search,
+      status,
+      fulfilmentType,
+      date,
+      source,
+      customerType,
+      payment,
+    } = { ...filters, ...newFilters };
 
-    setSearchParams({
-      ...(search && { search }),
-      ...(status && { status }),
-      ...(fulfilmentType && { type: fulfilmentType }),
-      ...(date && { date }),
-      ...(newPage > 1 && { page: String(newPage) }),
-    });
+    setSearchParams(
+      {
+        ...(search && { search }),
+        ...(status && { status }),
+        ...(fulfilmentType && { type: fulfilmentType }),
+        ...(date && { date }),
+        ...(source && { source }),
+        ...(customerType && { customers: customerType }),
+        ...(payment && { payment }),
+        ...(newPage > 1 && { page: String(newPage) }),
+      },
+      { replace },
+    );
   }
 
   return (
-    <AdminPage title="Orders">
+    <AdminPage
+      title="Orders"
+      actions={
+        <Link viewTransition to="/admin/orders/new" className={primaryButton}>
+          Add order
+        </Link>
+      }
+    >
       <OrderFilters
         filters={filters}
         onChange={(newFilters) => applyFilters(newFilters)}
+        onSearch={(search) => applyFilters({ search }, 1, true)}
         onClear={() => setSearchParams({})}
       />
 
@@ -67,10 +97,10 @@ export default function AdminOrders() {
           message={
             total > 0
               ? 'There are no orders on this page. Go back to the first page.'
-              : 'Paid orders show here. Try other filters if you expected one.'
+              : 'Paid website orders and orders added by staff show here. Try other filters if you expected one.'
           }
           linkTo="/admin/orders"
-          linkLabel="See all paid orders"
+          linkLabel="See all orders"
         />
       ) : (
         <>

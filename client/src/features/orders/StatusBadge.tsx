@@ -8,6 +8,7 @@ type StatusBadgeProps = {
 const statusClasses: Record<OrderStatus, string> = {
   PENDING: 'bg-warning/25',
   CONFIRMED: 'bg-accent/50',
+  PACKED: 'bg-warning/25',
   READY_FOR_PICKUP: 'bg-warning/25',
   OUT_FOR_DELIVERY: 'bg-warning/25',
   PICKED_UP: 'bg-success/25',

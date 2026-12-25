@@ -42,7 +42,7 @@ export default function UpcomingDays({ days, today }: UpcomingDaysProps) {
                   <th scope="row" className="py-3 pr-3 text-left">
                     <Link
                       viewTransition
-                      to={`/admin/prep?date=${date}`}
+                      to={`/admin/prep?from=${date}&to=${date}`}
                       className="font-bold text-primary underline-offset-4 hover:underline"
                     >
                       {date === today ? 'Today' : formatDate(date)}

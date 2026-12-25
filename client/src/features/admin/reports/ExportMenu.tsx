@@ -5,10 +5,10 @@ import { useDownload } from '../../../hooks/useDownload';
 import useOutsideClick from '../../../hooks/useOutsideClick';
 import { fetchSalesReportFile } from '../../../services/apiAdmin';
 import { primaryButton } from '../../../styles/classes';
-import type { ReportFormat, ReportPeriod } from '../../../types/adminTypes';
+import type { ReportFormat, ReportParams } from '../../../types/adminTypes';
 
 type ExportMenuProps = {
-  period: ReportPeriod;
+  params: ReportParams;
   disabled: boolean;
 };
 
@@ -17,17 +17,20 @@ const formats: { format: ReportFormat; label: string }[] = [
   { format: 'csv', label: 'CSV' },
 ];
 
-export default function ExportMenu({ period, disabled }: ExportMenuProps) {
+export default function ExportMenu({ params, disabled }: ExportMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { download, isDownloading } = useDownload();
   const close = useCallback(() => setIsOpen(false), []);
   const ref = useOutsideClick<HTMLDivElement>(close);
 
+  const { from, to, customerType } = params;
+  const prefix = customerType ? `${customerType.toLowerCase()}-` : '';
+
   function handleExport(format: ReportFormat) {
     close();
     download({
-      fetchFile: () => fetchSalesReportFile(period, format),
-      fileName: `sales-${period.from}-to-${period.to}.${format}`,
+      fetchFile: () => fetchSalesReportFile(params, format),
+      fileName: `${prefix}sales-${from}-to-${to}.${format}`,
     });
   }
 

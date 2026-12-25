@@ -5,24 +5,53 @@ type PrepTotalsProps = {
   items: PrepItem[];
 };
 
-const cellClass = 'px-3 py-3 text-right tabular-nums';
+const cellClass = 'px-3 py-1.5 text-right tabular-nums';
 const headClass = 'px-3 py-2 text-right font-semibold';
 
-function countPieces(items: PrepItem[]) {
-  const pieces = new Map<string, number>();
+type ProductTotal = {
+  productId: string;
+  productName: string;
+  pieces: number;
+  grams: number;
+  items: PrepItem[];
+};
 
-  for (const { productName, unit, amount, total } of items) {
-    if (unit !== 'PIECE') continue;
-    pieces.set(productName, (pieces.get(productName) ?? 0) + amount * total);
+function groupByProduct(items: PrepItem[]) {
+  const products = new Map<string, ProductTotal>();
+
+  for (const item of items) {
+    const { productId, productName, unit, amount, total } = item;
+    const product = products.get(productId) ?? {
+      productId,
+      productName,
+      pieces: 0,
+      grams: 0,
+      items: [],
+    };
+
+    if (unit === 'PIECE') product.pieces += amount * total;
+    else product.grams += amount * total;
+
+    product.items.push(item);
+    products.set(productId, product);
   }
 
-  return [...pieces];
+  return [...products.values()];
+}
+
+function formatQuantity({ pieces, grams }: ProductTotal) {
+  return [
+    grams > 0 && `${(grams / 1000).toLocaleString('en-IN')} kg`,
+    pieces > 0 && `${pieces.toLocaleString('en-IN')} pieces`,
+  ]
+    .filter(Boolean)
+    .join(' + ');
 }
 
 export default function PrepTotals({ items }: PrepTotalsProps) {
   return (
     <section className={`${cardClass} p-5 sm:p-6`}>
-      <h2 className="text-lg font-extrabold">Packs to make</h2>
+      <h2 className="text-lg font-extrabold">To make</h2>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full">
           <thead className="border-b border-border text-sm text-muted">
@@ -37,34 +66,44 @@ export default function PrepTotals({ items }: PrepTotalsProps) {
                 Delivery
               </th>
               <th scope="col" className={headClass}>
-                Total
+                Packs
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
-            {items.map((item) => (
-              <tr key={item.productOptionId}>
-                <th scope="row" className="py-3 pr-3 text-left font-bold">
-                  {item.productName} ({item.optionLabel})
+          {groupByProduct(items).map((product) => (
+            <tbody
+              key={product.productId}
+              className="break-inside-avoid border-b border-border last:border-b-0"
+            >
+              <tr>
+                <th
+                  scope="rowgroup"
+                  colSpan={3}
+                  className="pt-4 pr-3 pb-1 text-left text-lg font-extrabold"
+                >
+                  {product.productName}
                 </th>
-                <td className={cellClass}>{item.pickup}</td>
-                <td className={cellClass}>{item.delivery}</td>
-                <td className={`${cellClass} text-xl font-extrabold`}>
-                  {item.total}
+                <td className="px-3 pt-4 pb-1 text-right text-lg font-extrabold whitespace-nowrap tabular-nums">
+                  {formatQuantity(product)}
                 </td>
               </tr>
-            ))}
-          </tbody>
+              {product.items.map((item) => (
+                <tr key={item.productOptionId}>
+                  <th
+                    scope="row"
+                    className="py-1.5 pr-3 text-left font-normal whitespace-nowrap"
+                  >
+                    {item.optionLabel}
+                  </th>
+                  <td className={cellClass}>{item.pickup}</td>
+                  <td className={cellClass}>{item.delivery}</td>
+                  <td className={`${cellClass} font-bold`}>{item.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
-      {countPieces(items).map(([productName, pieces]) => (
-        <p
-          key={productName}
-          className="mt-3 border-t border-border pt-3 font-bold"
-        >
-          {productName}: {pieces} pieces in all
-        </p>
-      ))}
     </section>
   );
 }

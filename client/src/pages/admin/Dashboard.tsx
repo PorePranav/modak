@@ -1,5 +1,6 @@
 import AdminPage from '../../features/admin/AdminPage';
 import AdminSkeleton from '../../features/admin/AdminSkeleton';
+import MoneyToReturn from '../../features/admin/dashboard/MoneyToReturn';
 import PaymentIssues from '../../features/admin/dashboard/PaymentIssues';
 import StatCard from '../../features/admin/dashboard/StatCard';
 import UpcomingDays from '../../features/admin/dashboard/UpcomingDays';
@@ -31,8 +32,16 @@ export default function Dashboard() {
       </AdminPage>
     );
 
-  const { today, sales, openOrders, boxesToMake, upcomingDays, paymentIssues } =
-    dashboard;
+  const {
+    today,
+    sales,
+    openOrders,
+    boxesToMake,
+    upcomingDays,
+    paymentIssues,
+    moneyDue,
+    moneyToReturn,
+  } = dashboard;
   const ordersToday = upcomingDays.find(({ date }) => date === today);
   const { pickup, delivery } = ordersToday ?? { pickup: 0, delivery: 0 };
 
@@ -40,8 +49,9 @@ export default function Dashboard() {
     <AdminPage title="Dashboard">
       <StoreNotice className="mb-6" />
       <PaymentIssues orders={paymentIssues} />
+      <MoneyToReturn orders={moneyToReturn} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           label="Orders for today"
           value={pickup + delivery}
@@ -65,6 +75,12 @@ export default function Dashboard() {
           value={formatAmount(sales.thisMonth.amount)}
           note={`${countOrders(sales.thisMonth.orders)}. Today: ${formatAmount(sales.today.amount)} from ${countOrders(sales.today.orders)}`}
           linkTo="/admin/orders"
+        />
+        <StatCard
+          label="Payment due"
+          value={formatAmount(moneyDue.amount)}
+          note={`On ${countOrders(moneyDue.orders)}`}
+          linkTo="/admin/customers?show=DUE"
         />
       </div>
 

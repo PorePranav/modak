@@ -2,11 +2,19 @@ import { getGstLines } from './gstUtils';
 import { getTodayInIndia } from './utilFunctions';
 import { Prisma } from '../generated/prisma/client';
 
-type ReportLine = ReturnType<typeof getGstLines>[number];
+type ReportLine = Pick<
+  ReturnType<typeof getGstLines>[number],
+  'description' | 'quantity' | 'taxableValue' | 'halfGst' | 'total'
+>;
 
 export type ReportEntry = {
-  order: Parameters<typeof getGstLines>[0];
+  order: Parameters<typeof getGstLines>[0] & { roundOff: Prisma.Decimal };
   type: 'Sale' | 'Refund';
+  date: Date;
+};
+
+export type PartRefundEntry = {
+  line: ReportLine;
   date: Date;
 };
 
@@ -48,7 +56,10 @@ const getOrCreate = <Value>(
   return value;
 };
 
-export const getReportBreakdown = (entries: ReportEntry[]) => {
+export const getReportBreakdown = (
+  entries: ReportEntry[],
+  partRefunds: PartRefundEntry[],
+) => {
   const days = new Map<
     string,
     { sales: number; refunds: number; amounts: ReturnType<typeof emptyAmounts> }
@@ -58,7 +69,22 @@ export const getReportBreakdown = (entries: ReportEntry[]) => {
     { sold: number; refunded: number; amounts: ReturnType<typeof emptyAmounts> }
   >();
 
-  for (const { order, type, date } of entries) {
+  const allEntries = [
+    ...entries.map(({ order, type, date }) => ({
+      type,
+      date,
+      lines: getGstLines(order) as ReportLine[],
+      roundOff: order.roundOff,
+    })),
+    ...partRefunds.map(({ line, date }) => ({
+      type: 'Refund' as const,
+      date,
+      lines: [line],
+      roundOff: new Prisma.Decimal(0),
+    })),
+  ];
+
+  for (const { type, date, lines, roundOff } of allEntries) {
     const isRefund = type === 'Refund';
     const sign = isRefund ? -1 : 1;
     const day = getOrCreate(days, getTodayInIndia(date), () => ({
@@ -70,7 +96,9 @@ export const getReportBreakdown = (entries: ReportEntry[]) => {
     if (isRefund) day.refunds += 1;
     else day.sales += 1;
 
-    for (const line of getGstLines(order)) {
+    day.amounts.totalAmount = day.amounts.totalAmount.add(roundOff.mul(sign));
+
+    for (const line of lines) {
       const { description, quantity } = line;
       const item = getOrCreate(items, description, () => ({
         sold: 0,

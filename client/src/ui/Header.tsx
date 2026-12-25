@@ -12,6 +12,7 @@ import { useCart } from '../features/cart/useCart';
 import SearchBar from '../features/products/SearchBar';
 import useOutsideClick from '../hooks/useOutsideClick';
 import type { User } from '../types/types';
+import { isStaff } from '../utils/roles';
 import Logo from './Logo';
 
 const accountLinks = {
@@ -19,7 +20,8 @@ const accountLinks = {
     { to: '/orders', label: 'My orders' },
     { to: '/addresses', label: 'Addresses' },
   ],
-  ADMIN: [{ to: '/admin', label: 'Admin site' }],
+  OPERATOR: [{ to: '/admin/orders', label: 'Staff Site' }],
+  ADMIN: [{ to: '/admin', label: 'Admin Site' }],
 };
 
 const tabs = [
@@ -94,7 +96,7 @@ function AccountMenu({ user }: AccountMenuProps) {
               onClick={() => logout()}
               className={menuItemClass}
             >
-              {isPending ? 'Logging out...' : 'Log out'}
+              {isPending ? 'Logging out...' : 'Log Out'}
             </button>
           </li>
         </ul>
@@ -149,7 +151,7 @@ const Header: React.FC = () => {
               )
             )}
 
-            {user?.role !== 'ADMIN' && (
+            {!isStaff(user) && (
               <Link
                 viewTransition
                 to="/cart"

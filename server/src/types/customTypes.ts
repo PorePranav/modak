@@ -1,8 +1,9 @@
 import { JwtPayload } from 'jsonwebtoken';
-import { User } from '../generated/prisma/client';
+import { User, UserRole } from '../generated/prisma/client';
 
 export interface CustomJwtPayload extends JwtPayload {
   id: string;
+  role: UserRole;
 }
 
 export type SafeUser = Omit<User, 'password'>;

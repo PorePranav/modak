@@ -5,13 +5,26 @@ import { restrictTo } from '../controllers/auth.controller';
 import { UserRole } from '../generated/prisma/enums';
 import {
   getAddressByIdAdmin,
+  getSavedAddressesAdmin,
   getUserAddressesAdmin,
 } from '../controllers/admin.controller';
+import {
+  createCustomer,
+  getCustomerById,
+  getCustomers,
+  updateCustomer,
+} from '../controllers/customer.controller';
+import {
+  getDispatchList,
+  getPackingSlips,
+  getStickers,
+} from '../controllers/dispatch.controller';
 import {
   getInvoiceAdmin,
   issueMissingInvoices,
 } from '../controllers/invoice.controller';
 import {
+  addRefund,
   getAllOrdersAdmin,
   getOrderByIdAdmin,
   updateOrderStatusAdmin,
@@ -28,13 +41,40 @@ import {
   getProductByIdAdmin,
 } from '../controllers/product.controller';
 import {
+  createOperator,
+  getOperators,
+  updateOperator,
+} from '../controllers/staff.controller';
+import {
+  addPayment,
+  cancelPayment,
+  cancelStaffOrder,
+  createStaffOrder,
+  updateStaffOrder,
+} from '../controllers/staffOrder.controller';
+import {
   blockDate,
   getStoreAdmin,
   unblockDate,
   updateStoreSettings,
 } from '../controllers/store.controller';
 import { validateRequest } from '../utils/utilFunctions';
+import {
+  createCustomerSchema,
+  updateCustomerSchema,
+} from '../validators/customer.validations';
 import { updateOrderStatusSchema } from '../validators/order.validations';
+import {
+  createOperatorSchema,
+  updateOperatorSchema,
+} from '../validators/staff.validations';
+import {
+  addPaymentSchema,
+  addRefundSchema,
+  cancelStaffOrderSchema,
+  createStaffOrderSchema,
+  updateStaffOrderSchema,
+} from '../validators/staffOrder.validations';
 import {
   blockDateSchema,
   unblockDateSchema,
@@ -43,28 +83,78 @@ import {
 
 const router = Router();
 
-router.use(protectRoute, restrictTo(UserRole.ADMIN));
+router.use(protectRoute, restrictTo(UserRole.ADMIN, UserRole.OPERATOR));
 
-router.get('/dashboard', getDashboard);
 router.get('/prepList', getPrepList);
-router.get('/salesReport', getSalesReport);
-router.get('/salesReport/csv', getSalesReportCsv);
-router.get('/salesReport/pdf', getSalesReportPdf);
 
-router.get('/addresses/:addressId', getAddressByIdAdmin);
-router.get('/users/:userId/addresses', getUserAddressesAdmin);
+router.get('/dispatch', getDispatchList);
+router.get('/dispatch/packingSlips', getPackingSlips);
+router.get('/dispatch/stickers', getStickers);
 
-router.get('/products', getAllProductsAdmin);
-router.get('/products/:productId', getProductByIdAdmin);
+router
+  .route('/customers')
+  .get(getCustomers)
+  .post(validateRequest({ body: createCustomerSchema }), createCustomer);
+router
+  .route('/customers/:customerId')
+  .get(getCustomerById)
+  .patch(validateRequest({ body: updateCustomerSchema }), updateCustomer);
+router.get('/savedAddresses', getSavedAddressesAdmin);
 
-router.get('/orders', getAllOrdersAdmin);
-router.get('/orders/:orderId', getOrderByIdAdmin);
+router
+  .route('/orders')
+  .get(getAllOrdersAdmin)
+  .post(validateRequest({ body: createStaffOrderSchema }), createStaffOrder);
+router
+  .route('/orders/:orderId')
+  .get(getOrderByIdAdmin)
+  .patch(validateRequest({ body: updateStaffOrderSchema }), updateStaffOrder);
 router.get('/orders/:orderId/invoice', getInvoiceAdmin);
 router.patch(
   '/orders/:orderId/status',
   validateRequest({ body: updateOrderStatusSchema }),
   updateOrderStatusAdmin,
 );
+router.post(
+  '/orders/:orderId/cancel',
+  validateRequest({ body: cancelStaffOrderSchema }),
+  cancelStaffOrder,
+);
+router.post(
+  '/orders/:orderId/payments',
+  validateRequest({ body: addPaymentSchema }),
+  addPayment,
+);
+router.delete('/orders/:orderId/payments/:paymentId', cancelPayment);
+
+router.use(restrictTo(UserRole.ADMIN));
+
+router.post(
+  '/orders/:orderId/refunds',
+  validateRequest({ body: addRefundSchema }),
+  addRefund,
+);
+
+router.get('/dashboard', getDashboard);
+router.get('/salesReport', getSalesReport);
+router.get('/salesReport/csv', getSalesReportCsv);
+router.get('/salesReport/pdf', getSalesReportPdf);
+
+router
+  .route('/operators')
+  .get(getOperators)
+  .post(validateRequest({ body: createOperatorSchema }), createOperator);
+router.patch(
+  '/operators/:operatorId',
+  validateRequest({ body: updateOperatorSchema }),
+  updateOperator,
+);
+
+router.get('/addresses/:addressId', getAddressByIdAdmin);
+router.get('/users/:userId/addresses', getUserAddressesAdmin);
+
+router.get('/products', getAllProductsAdmin);
+router.get('/products/:productId', getProductByIdAdmin);
 
 router.post('/invoices/issueMissing', issueMissingInvoices);
 

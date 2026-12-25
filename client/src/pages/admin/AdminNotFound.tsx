@@ -7,8 +7,8 @@ export default function AdminNotFound() {
       <EmptyState
         title="We could not find this page"
         message="The link may be old or mistyped."
-        linkTo="/admin"
-        linkLabel="Go to the dashboard"
+        linkTo="/admin/orders"
+        linkLabel="Go to orders"
       />
     </AdminPage>
   );

@@ -8,7 +8,9 @@ import {
   primaryButton,
   secondaryButton,
 } from '../../../styles/classes';
-import type { AdminStore } from '../../../types/adminTypes';
+import type { AdminStore, CustomerType } from '../../../types/adminTypes';
+import { getFinancialYear } from '../../../utils/dates';
+import { customerTypeLabels } from '../customers/customerUi';
 import { useIssueInvoices } from './useIssueInvoices';
 import { useUpdateStore } from './useUpdateStore';
 
@@ -38,12 +40,11 @@ const fields = [
     maxLength: 14,
     inputMode: 'numeric',
   },
-  {
-    id: 'invoicePrefix',
-    label: 'Invoice number prefix',
-    placeholder: 'Up to 4 letters or numbers',
-    maxLength: 4,
-  },
+] as const;
+
+const invoiceSeries = [
+  { type: 'RETAIL', prefixField: 'invoicePrefix' },
+  { type: 'WHOLESALE', prefixField: 'wholesalePrefix' },
 ] as const;
 
 export default function InvoiceDetailsCard({ store }: InvoiceDetailsCardProps) {
@@ -58,8 +59,13 @@ export default function InvoiceDetailsCard({ store }: InvoiceDetailsCardProps) {
     registeredAddress: store.registeredAddress ?? '',
     gstin: store.gstin ?? '',
     fssaiNumber: store.fssaiNumber ?? '',
-    invoicePrefix: store.invoicePrefix ?? '',
+    invoicePrefix: store.invoicePrefix || 'R',
+    wholesalePrefix: store.wholesalePrefix,
   });
+
+  const [nextNumbers, setNextNumbers] = useState<
+    Partial<Record<CustomerType, string>>
+  >({});
 
   useEffect(() => {
     if (hash === `#${SECTION_ID}`) formRef.current?.scrollIntoView();
@@ -67,7 +73,18 @@ export default function InvoiceDetailsCard({ store }: InvoiceDetailsCardProps) {
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    updateStore(formData);
+    updateStore(
+      {
+        ...formData,
+        nextInvoiceNumbers: Object.fromEntries(
+          Object.entries(nextNumbers).map(([type, number]) => [
+            type,
+            Number(number),
+          ]),
+        ),
+      },
+      { onSuccess: () => setNextNumbers({}) },
+    );
   }
 
   return (
@@ -88,7 +105,7 @@ export default function InvoiceDetailsCard({ store }: InvoiceDetailsCardProps) {
           role="status"
           className="mt-4 rounded-2xl border border-warning bg-warning/15 px-4 py-3 text-sm font-semibold"
         >
-          Invoices are not being issued yet. Fill in all five details to start.
+          Invoices are not being issued yet. Fill in all the details to start.
         </p>
       )}
 
@@ -127,11 +144,67 @@ export default function InvoiceDetailsCard({ store }: InvoiceDetailsCardProps) {
           />
         </div>
       </div>
-      <p className="mt-3 text-sm text-muted">
-        Invoice numbers are this prefix, the invoice date and a running number,
-        like {formData.invoicePrefix.toUpperCase() || 'XX'}-251226-0001. The
-        running number starts again from 0001 every day.
+      <h3 className="mt-6 font-extrabold">Invoice numbers</h3>
+      <p className="mt-1 text-sm text-muted">
+        Retail and wholesale invoices are numbered separately. The numbers start
+        again from 0001 every 1 April. To continue from older bills, set the
+        next number to one more than the last bill.
       </p>
+      <div className="mt-3 space-y-4">
+        {invoiceSeries.map(({ type, prefixField }) => {
+          const label = customerTypeLabels[type];
+          const nextNumber =
+            nextNumbers[type] ?? String(store.nextInvoiceNumbers[type]);
+
+          return (
+            <div key={type} className="grid grid-cols-2 gap-x-4 gap-y-1">
+              <div className="space-y-1.5">
+                <label htmlFor={prefixField} className={labelClass}>
+                  {label} prefix
+                </label>
+                <input
+                  type="text"
+                  id={prefixField}
+                  required
+                  pattern="[A-Za-z0-9]{1,4}"
+                  maxLength={4}
+                  title="1 to 4 letters or numbers"
+                  value={formData[prefixField]}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      [prefixField]: e.target.value.toUpperCase(),
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor={`${prefixField}-next`} className={labelClass}>
+                  Next number
+                </label>
+                <input
+                  type="number"
+                  id={`${prefixField}-next`}
+                  required
+                  min={1}
+                  max={999999}
+                  step={1}
+                  value={nextNumber}
+                  onChange={(e) =>
+                    setNextNumbers({ ...nextNumbers, [type]: e.target.value })
+                  }
+                  className={inputClass}
+                />
+              </div>
+              <p className="col-span-2 text-sm text-muted">
+                Next {label.toLowerCase()} invoice: {formData[prefixField]}/
+                {getFinancialYear()}/{nextNumber.padStart(4, '0')}
+              </p>
+            </div>
+          );
+        })}
+      </div>
       <button
         type="submit"
         disabled={isUpdating}
@@ -144,13 +217,13 @@ export default function InvoiceDetailsCard({ store }: InvoiceDetailsCardProps) {
         <div className="mt-6 border-t border-border pt-5">
           <p className="font-bold">
             {ordersAwaitingInvoice === 1
-              ? '1 paid order has no invoice'
-              : `${ordersAwaitingInvoice} paid orders have no invoice`}
+              ? '1 order has no invoice'
+              : `${ordersAwaitingInvoice} orders have no invoice`}
           </p>
           <p className="mt-1 text-muted">
-            They were paid before these details were complete. They get the next
-            invoice numbers, oldest order first, dated today. This cannot be
-            undone.
+            They were placed before invoices were being issued. They get the
+            next invoice numbers, oldest order first, dated today. This cannot
+            be undone.
           </p>
           <button
             type="button"

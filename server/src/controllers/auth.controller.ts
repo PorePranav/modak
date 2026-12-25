@@ -47,6 +47,11 @@ export const loginUser = catchAsync(
     if (!user || !doesPasswordMatch)
       return next(new AppError('Invalid credentials', 401));
 
+    if (!user.isActive)
+      return next(
+        new AppError('This account is turned off. Please ask the owner', 403),
+      );
+
     const { password: _password, ...sanitizedUser } = user;
 
     createSendToken(sanitizedUser, 200, res);

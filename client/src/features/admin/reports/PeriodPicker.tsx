@@ -1,5 +1,6 @@
-import { inputClass, labelClass } from '../../../styles/classes';
+import { labelClass } from '../../../styles/classes';
 import type { ReportPeriod } from '../../../types/adminTypes';
+import DateInput from '../../../ui/DateInput';
 import { getReportPeriods } from './reportPeriods';
 
 type PeriodPickerProps = {
@@ -17,30 +18,22 @@ export default function PeriodPicker({ period, onChange }: PeriodPickerProps) {
           <label htmlFor="from" className={labelClass}>
             Start date
           </label>
-          <input
-            type="date"
+          <DateInput
             id="from"
             value={from}
             max={to}
-            onChange={(e) =>
-              e.target.value && onChange({ from: e.target.value, to })
-            }
-            className={inputClass}
+            onChange={(date) => date && onChange({ from: date, to })}
           />
         </div>
         <div className="space-y-1.5">
           <label htmlFor="to" className={labelClass}>
             End date
           </label>
-          <input
-            type="date"
+          <DateInput
             id="to"
             value={to}
             min={from}
-            onChange={(e) =>
-              e.target.value && onChange({ from, to: e.target.value })
-            }
-            className={inputClass}
+            onChange={(date) => date && onChange({ from, to: date })}
           />
         </div>
       </div>

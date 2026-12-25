@@ -2,10 +2,30 @@ import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
-import { parseQuery } from '../utils/utilFunctions';
+import { issueInvoice } from '../utils/invoiceUtils';
 import {
-  FulfilmentType,
+  addOrderEvent,
+  adminOrderDetailsInclude,
+  adminOrderInclude,
+  dueOrderWhere,
+  formatAdminOrder,
+  getNextStatuses,
+  getRefundableAmount,
+  isLeavingShop,
+  isStaffOrder,
+  lockOrder,
+  openOrderWhere,
+  orderDetailsInclude,
+  staffOrderWhere,
+  statusLabels,
+} from '../utils/orderUtils';
+import { describePayment, getPaymentTime } from '../utils/paymentUtils';
+import { formatMoney } from '../utils/pdfUtils';
+import { getTodayInIndia, parseQuery } from '../utils/utilFunctions';
+import {
+  OrderEventType,
   OrderStatus,
+  PaymentMethod,
   PaymentStatus,
 } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
@@ -14,76 +34,7 @@ import {
   listOrdersAdminQuerySchema,
   listOrdersQuerySchema,
 } from '../validators/order.validations';
-
-const orderDetailsInclude = {
-  deliveryAddress: true,
-  invoice: { select: { number: true, issuedAt: true } },
-  orderItems: {
-    include: {
-      productOption: {
-        select: { product: { select: { id: true, imageUrl: true } } },
-      },
-    },
-  },
-} satisfies Prisma.OrderInclude;
-
-const adminOrderInclude = {
-  ...orderDetailsInclude,
-  user: { select: { id: true, name: true, email: true } },
-  payments: true,
-} satisfies Prisma.OrderInclude;
-
-const nextStatuses: Record<
-  FulfilmentType,
-  Partial<Record<OrderStatus, OrderStatus[]>>
-> = {
-  [FulfilmentType.PICKUP]: {
-    [OrderStatus.CONFIRMED]: [
-      OrderStatus.READY_FOR_PICKUP,
-      OrderStatus.REFUNDED,
-    ],
-    [OrderStatus.READY_FOR_PICKUP]: [
-      OrderStatus.PICKED_UP,
-      OrderStatus.REFUNDED,
-    ],
-    [OrderStatus.PICKED_UP]: [OrderStatus.REFUNDED],
-  },
-  [FulfilmentType.DELIVERY]: {
-    [OrderStatus.CONFIRMED]: [
-      OrderStatus.OUT_FOR_DELIVERY,
-      OrderStatus.REFUNDED,
-    ],
-    [OrderStatus.OUT_FOR_DELIVERY]: [
-      OrderStatus.DELIVERED,
-      OrderStatus.REFUNDED,
-    ],
-    [OrderStatus.DELIVERED]: [OrderStatus.REFUNDED],
-  },
-};
-
-export const openOrderWhere = {
-  paymentStatus: true,
-  status: {
-    in: [
-      OrderStatus.CONFIRMED,
-      OrderStatus.READY_FOR_PICKUP,
-      OrderStatus.OUT_FOR_DELIVERY,
-    ],
-  },
-} satisfies Prisma.OrderWhereInput;
-
-const getNextStatuses = ({
-  fulfilmentType,
-  status,
-  payments,
-}: Prisma.OrderGetPayload<{ include: { payments: true } }>): OrderStatus[] => {
-  if (status === OrderStatus.PENDING)
-    return payments.some(({ status }) => status === PaymentStatus.SUCCESS)
-      ? [OrderStatus.REFUNDED]
-      : [];
-
-  return nextStatuses[fulfilmentType][status] ?? [];
-};
+import type { AddRefundInput } from '../validators/staffOrder.validations';
 
 const getSearchFilter = (search: string): Prisma.OrderWhereInput => {
   const matchesSearch = { contains: search, mode: 'insensitive' } as const;
@@ -187,21 +138,41 @@ export const getMyOrderById = catchAsync(
 
 export const getAllOrdersAdmin = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { page, limit, status, requestedDate, fulfilmentType, search } =
-      parseQuery(listOrdersAdminQuerySchema, req.query);
+    const {
+      page,
+      limit,
+      status,
+      requestedDate,
+      fulfilmentType,
+      source,
+      customerType,
+      payment,
+      search,
+    } = parseQuery(listOrdersAdminQuerySchema, req.query);
 
     const isOpenOnly = status === 'OPEN';
 
     const { orders, total } = await findOrderPage(
       {
-        ...(isOpenOnly
-          ? openOrderWhere
-          : status
-            ? { status }
-            : !search && { paymentStatus: true }),
-        ...(requestedDate && { requestedDate: new Date(requestedDate) }),
-        ...(fulfilmentType && { fulfilmentType }),
-        ...(search && getSearchFilter(search)),
+        AND: [
+          isOpenOnly
+            ? openOrderWhere
+            : status
+              ? { status }
+              : search
+                ? {}
+                : {
+                    status: {
+                      notIn: [OrderStatus.PENDING, OrderStatus.CANCELLED],
+                    },
+                  },
+          requestedDate ? { requestedDate: new Date(requestedDate) } : {},
+          fulfilmentType ? { fulfilmentType } : {},
+          source === 'STAFF' ? staffOrderWhere : source ? { source } : {},
+          customerType ? { customerType } : {},
+          payment === 'DUE' ? dueOrderWhere : {},
+          search ? getSearchFilter(search) : {},
+        ],
       },
       adminOrderInclude,
       { page, limit },
@@ -216,7 +187,7 @@ export const getAllOrdersAdmin = catchAsync(
       total,
       page,
       limit,
-      data: orders,
+      data: orders.map((order) => formatAdminOrder(order, req.user!.role)),
     });
   },
 );
@@ -231,7 +202,7 @@ export const getOrderByIdAdmin = catchAsync(
 
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      include: adminOrderInclude,
+      include: adminOrderDetailsInclude,
     });
 
     if (!order)
@@ -239,7 +210,7 @@ export const getOrderByIdAdmin = catchAsync(
 
     res.status(200).json({
       status: 'success',
-      data: { ...order, nextStatuses: getNextStatuses(order) },
+      data: formatAdminOrder(order, req.user!.role),
     });
   },
 );
@@ -252,44 +223,120 @@ export const updateOrderStatusAdmin = catchAsync(
   ) => {
     const { orderId } = req.params;
     const { status: newStatus } = req.body as { status: OrderStatus };
+    const { id: userId, role } = req.user!;
 
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: { payments: true },
-    });
+    await prisma.$transaction(async (tx) => {
+      const order = await lockOrder(tx, orderId);
 
-    if (!order)
-      return next(new AppError(`Order with id ${orderId} not found`, 404));
+      if (!order) throw new AppError(`Order with id ${orderId} not found`, 404);
 
-    if (!getNextStatuses(order).includes(newStatus))
-      return next(
-        new AppError(
-          `Cannot change order status from ${order.status} to ${newStatus}`,
+      if (!getNextStatuses(order, role).includes(newStatus))
+        throw new AppError(
+          `Cannot change order status from ${statusLabels[order.status]} to ${statusLabels[newStatus]}. Please refresh`,
           400,
-        ),
-      );
+        );
 
-    const result = await prisma.order.updateMany({
-      where: { id: orderId, status: order.status },
-      data: {
-        status: newStatus,
-        ...(newStatus === OrderStatus.REFUNDED && { refundedAt: new Date() }),
-      },
+      const now = new Date();
+      const isLeaving = isLeavingShop(newStatus);
+
+      await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: newStatus,
+          ...(isLeaving && { leftShopAt: now }),
+          ...(newStatus === OrderStatus.REFUNDED && { refundedAt: now }),
+        },
+      });
+
+      if (isLeaving && isStaffOrder(order) && !order.invoice)
+        await issueInvoice(tx, order, now);
+
+      await addOrderEvent(tx, {
+        orderId,
+        userId,
+        type: OrderEventType.STATUS_CHANGED,
+        changes: [
+          `${statusLabels[order.status]} to ${statusLabels[newStatus]}`,
+        ],
+      });
     });
-
-    if (result.count === 0)
-      return next(
-        new AppError('Order status changed meanwhile, please refresh', 409),
-      );
 
     const updatedOrder = await prisma.order.findUniqueOrThrow({
       where: { id: orderId },
-      include: adminOrderInclude,
+      include: adminOrderDetailsInclude,
     });
 
     res.status(200).json({
       status: 'success',
-      data: { ...updatedOrder, nextStatuses: getNextStatuses(updatedOrder) },
+      data: formatAdminOrder(updatedOrder, role),
+    });
+  },
+);
+
+export const addRefund = catchAsync(
+  async (
+    req: Request<{ orderId: string }>,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    const { orderId } = req.params;
+    const { amount, reference, reason, paidOn } = req.body as AddRefundInput;
+    const { id: userId, role } = req.user!;
+    const paymentTime = getPaymentTime(paidOn);
+
+    await prisma.$transaction(async (tx) => {
+      const order = await lockOrder(tx, orderId);
+
+      if (!order) throw new AppError(`Order with id ${orderId} not found`, 404);
+
+      const isRecorded = await tx.payment.count({
+        where: { reference, status: PaymentStatus.SUCCESS },
+      });
+
+      if (isRecorded)
+        throw new AppError('This refund is already recorded', 409);
+
+      const refundableAmount = getRefundableAmount(order);
+
+      if (refundableAmount.lt(amount))
+        throw new AppError(
+          refundableAmount.lte(0)
+            ? 'There is nothing to refund here. Only delivered or picked up website orders can have a refund added'
+            : `The refund can be at most ₹${formatMoney(refundableAmount)}`,
+          400,
+        );
+
+      if (paidOn < getTodayInIndia(order.createdAt))
+        throw new AppError('The refund cannot be before the order date', 400);
+
+      const refund = await tx.payment.create({
+        data: {
+          orderId,
+          method: PaymentMethod.RAZORPAY,
+          reference,
+          amount: -amount,
+          paymentTime,
+          status: PaymentStatus.SUCCESS,
+          recordedById: userId,
+        },
+      });
+
+      await addOrderEvent(tx, {
+        orderId,
+        userId,
+        type: OrderEventType.PAYMENT_ADDED,
+        changes: [describePayment(refund), `Reason: ${reason}`],
+      });
+    });
+
+    const updatedOrder = await prisma.order.findUniqueOrThrow({
+      where: { id: orderId },
+      include: adminOrderDetailsInclude,
+    });
+
+    res.status(201).json({
+      status: 'success',
+      data: formatAdminOrder(updatedOrder, role),
     });
   },
 );

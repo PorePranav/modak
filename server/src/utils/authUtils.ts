@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 import { IS_PRODUCTION } from '../config/env.config';
 import AppError from './AppError';
 import catchAsync from './catchAsync';
+import { UserRole } from '../generated/prisma/enums';
+import { prisma } from '../lib/prisma';
 import { CustomJwtPayload, SafeUser } from '../types/customTypes';
 
 const signToken = (user: SafeUser) => {
@@ -57,6 +59,20 @@ export const createSendToken = (
   });
 };
 
+const checkStaffAccount = async ({ id, role, iat = 0 }: CustomJwtPayload) => {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { role: true, isActive: true, passwordChangedAt: true },
+  });
+
+  const isPasswordNewer =
+    user?.passwordChangedAt &&
+    Math.floor(user.passwordChangedAt.getTime() / 1000) > iat;
+
+  if (!user?.isActive || user.role !== role || isPasswordNewer)
+    throw new AppError('Please log in again', 401);
+};
+
 export const protectRoute = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const token = req.cookies?.jwt;
@@ -73,6 +89,9 @@ export const protectRoute = catchAsync(
       token,
       process.env.JWT_SECRET as string,
     )) as CustomJwtPayload;
+
+    if (decodedUser.role !== UserRole.CUSTOMER)
+      await checkStaffAccount(decodedUser);
 
     req.user = decodedUser as CustomJwtPayload;
 

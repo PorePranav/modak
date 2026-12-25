@@ -1,3 +1,5 @@
+import PolicyLink from '../features/policies/PolicyLink';
+import { policyLinks } from '../features/policies/policyLinks';
 import StoreHours from '../features/store/StoreHours';
 import { useStore } from '../features/store/useStore';
 import type { Props } from '../types/types';
@@ -55,6 +57,15 @@ const PageLayout = ({ children, title }: PageLayoutProps) => {
               Find the outlet on Google Maps
             </a>
           </div>
+          <nav aria-label="Policies">
+            <ul className="space-y-1">
+              {policyLinks.map(({ to }) => (
+                <li key={to}>
+                  <PolicyLink to={to} />
+                </li>
+              ))}
+            </ul>
+          </nav>
           <p>© 2026 {STORE_NAME}. All rights reserved.</p>
         </div>
       </footer>

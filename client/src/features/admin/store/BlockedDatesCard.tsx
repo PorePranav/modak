@@ -9,6 +9,7 @@ import {
   secondaryButton,
 } from '../../../styles/classes';
 import type { AdminBlockedDate } from '../../../types/adminTypes';
+import DateInput from '../../../ui/DateInput';
 import {
   formatDate,
   getEarliestOrderDate,
@@ -52,14 +53,12 @@ export default function BlockedDatesCard({
           <label htmlFor="blockedDate" className={labelClass}>
             Date
           </label>
-          <input
-            type="date"
+          <DateInput
             id="blockedDate"
             required
             min={toDateOnly(getEarliestOrderDate(minLeadDays))}
             value={formData.date}
-            onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-            className={inputClass}
+            onChange={(date) => setFormData({ ...formData, date })}
           />
         </div>
         <div className="space-y-1.5">

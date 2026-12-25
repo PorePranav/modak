@@ -1,5 +1,6 @@
 import { STORE_NAME } from '../config/store.config';
-import type { Prisma } from '../generated/prisma/client';
+import type { CustomerType, Prisma } from '../generated/prisma/client';
+import { customerTypeLabels } from './orderUtils';
 import { createPdf, formatDate, formatMoney, MUTED_COLOR } from './pdfUtils';
 
 type ReportTotals = {
@@ -7,6 +8,7 @@ type ReportTotals = {
   taxableValue: number;
   cgstAmount: number;
   sgstAmount: number;
+  roundOff: number;
   totalAmount: number;
 };
 
@@ -14,8 +16,10 @@ type SalesReportDocument = {
   report: {
     from: string;
     to: string;
+    customerType?: CustomerType;
     sales: ReportTotals;
     refunds: ReportTotals;
+    partRefunds: number;
     withoutGst: { sales: number; refunds: number };
     items: {
       name: string;
@@ -68,6 +72,7 @@ const totalRows = [
   ['Taxable value', 'taxableValue'],
   ['CGST', 'cgstAmount'],
   ['SGST', 'sgstAmount'],
+  ['Round off', 'roundOff'],
   ['Total with GST', 'totalAmount'],
 ] as const;
 
@@ -75,7 +80,16 @@ export const createSalesReportPdf = ({
   report,
   transactions,
 }: SalesReportDocument): Promise<Buffer> => {
-  const { from, to, sales, refunds, withoutGst, items } = report;
+  const {
+    from,
+    to,
+    customerType,
+    sales,
+    refunds,
+    partRefunds,
+    withoutGst,
+    items,
+  } = report;
   const period =
     from === to
       ? formatDate(new Date(from))
@@ -93,7 +107,12 @@ export const createSalesReportPdf = ({
   };
 
   write(STORE_NAME, { bold: true, size: 16 });
-  write('Sales report', { bold: true, size: 12 });
+  write(
+    customerType
+      ? `${customerTypeLabels[customerType]} sales report`
+      : 'Sales report',
+    { bold: true, size: 12 },
+  );
   write(period);
   write(
     `Made on ${formatDate(new Date())}. All amounts are in Indian rupees.`,
@@ -108,14 +127,16 @@ export const createSalesReportPdf = ({
       'Orders',
       String(sales.orders),
       String(refunds.orders),
-      String(sales.orders - refunds.orders),
+      String(sales.orders - refunds.orders + partRefunds),
     ],
-    ...totalRows.map(([label, key]) => [
-      label,
-      formatMoney(sales[key]),
-      formatMoney(refunds[key]),
-      formatMoney(sales[key] - refunds[key]),
-    ]),
+    ...totalRows
+      .filter(([, key]) => key !== 'roundOff' || sales[key] || refunds[key])
+      .map(([label, key]) => [
+        label,
+        formatMoney(sales[key]),
+        formatMoney(refunds[key]),
+        formatMoney(sales[key] - refunds[key]),
+      ]),
   ]);
 
   const ordersWithoutGst = withoutGst.sales + withoutGst.refunds;
@@ -143,7 +164,7 @@ export const createSalesReportPdf = ({
 
   writeHeading('Payments and refunds');
   write(
-    'Incoming is an order payment. Outgoing is a refund, and is not shown as a negative amount.',
+    'Incoming is an order payment. Outgoing is a refund, and is not shown as a negative amount. Unpaid and Cancelled are orders added by staff.',
     { color: MUTED_COLOR },
   );
   doc.y += 6;
@@ -156,7 +177,7 @@ export const createSalesReportPdf = ({
     transactions.map((transaction) => [
       formatDate(transaction.date),
       transaction.direction,
-      `#${transaction.orderNumber}\n${transaction.status}`,
+      `${transaction.orderNumber}\n${transaction.status}`,
       transaction.invoiceNumber || '-',
       transaction.customer,
       formatTax(transaction.taxableValue),

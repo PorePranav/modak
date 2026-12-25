@@ -1,6 +1,9 @@
 import api from './api';
 import type {
+  AddPaymentPayload,
+  AddRefundPayload,
   AddProductOptionPayload,
+  AdminOrder,
   AdminOrderDetails,
   AdminOrderPage,
   AdminOrderParams,
@@ -9,42 +12,64 @@ import type {
   AdminProductParams,
   AdminStore,
   BlockDatePayload,
+  CancelOrderPayload,
+  CreateCustomerPayload,
+  CreateOperatorPayload,
   CreateProductPayload,
+  CreateStaffOrderPayload,
+  Customer,
+  CustomerPage,
+  CustomerParams,
   Dashboard,
+  DispatchFile,
+  EditStaffOrderPayload,
   IssuedInvoices,
+  Operator,
   PrepList,
+  PrepParams,
+  RemovePaymentPayload,
   ReportFormat,
-  ReportPeriod,
+  ReportParams,
   SalesReport,
+  UpdateCustomerPayload,
+  UpdateOperatorPayload,
   UpdateOrderStatusPayload,
   UpdateProductOptionPayload,
   UpdateProductPayload,
   UpdateStorePayload,
 } from '../types/adminTypes';
+import type { Address } from '../types/types';
 
 export async function fetchDashboard(): Promise<Dashboard> {
   const { data } = await api.get('/admin/dashboard');
   return data.data;
 }
 
-export async function fetchPrepList(date: string): Promise<PrepList> {
-  const { data } = await api.get('/admin/prepList', { params: { date } });
+export async function fetchPrepList(params: PrepParams): Promise<PrepList> {
+  const { data } = await api.get('/admin/prepList', { params });
   return data.data;
 }
 
+const toReportQuery = ({ customerType, ...period }: ReportParams) => ({
+  ...period,
+  customerType: customerType || undefined,
+});
+
 export async function fetchSalesReport(
-  period: ReportPeriod,
+  params: ReportParams,
 ): Promise<SalesReport> {
-  const { data } = await api.get('/admin/salesReport', { params: period });
+  const { data } = await api.get('/admin/salesReport', {
+    params: toReportQuery(params),
+  });
   return data.data;
 }
 
 export async function fetchSalesReportFile(
-  period: ReportPeriod,
+  params: ReportParams,
   format: ReportFormat,
 ): Promise<Blob> {
   const { data } = await api.get(`/admin/salesReport/${format}`, {
-    params: period,
+    params: toReportQuery(params),
     responseType: 'blob',
   });
   return data;
@@ -69,6 +94,9 @@ export async function fetchOrders({
   status,
   fulfilmentType,
   requestedDate,
+  source,
+  customerType,
+  payment,
 }: AdminOrderParams): Promise<AdminOrderPage> {
   const { data } = await api.get('/admin/orders', {
     params: {
@@ -78,6 +106,9 @@ export async function fetchOrders({
       status: status || undefined,
       fulfilmentType: fulfilmentType || undefined,
       requestedDate: requestedDate || undefined,
+      source: source || undefined,
+      customerType: customerType || undefined,
+      payment: payment || undefined,
     },
   });
   return { orders: data.data, total: data.total };
@@ -96,6 +127,144 @@ export async function updateOrderStatus({
     status,
   });
   return data.data;
+}
+
+export async function createStaffOrder(
+  newOrder: CreateStaffOrderPayload,
+): Promise<AdminOrderDetails> {
+  const { data } = await api.post('/admin/orders', newOrder);
+  return data.data;
+}
+
+export async function editStaffOrder({
+  orderId,
+  newOrderData,
+}: EditStaffOrderPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.patch(`/admin/orders/${orderId}`, newOrderData);
+  return data.data;
+}
+
+export async function cancelOrder({
+  orderId,
+  reason,
+}: CancelOrderPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.post(`/admin/orders/${orderId}/cancel`, {
+    reason,
+  });
+  return data.data;
+}
+
+export async function addPayment({
+  orderId,
+  newPayment,
+}: AddPaymentPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.post(
+    `/admin/orders/${orderId}/payments`,
+    newPayment,
+  );
+  return data.data;
+}
+
+export async function addRefund({
+  orderId,
+  newRefund,
+}: AddRefundPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.post(
+    `/admin/orders/${orderId}/refunds`,
+    newRefund,
+  );
+  return data.data;
+}
+
+export async function removePayment({
+  orderId,
+  paymentId,
+}: RemovePaymentPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.delete(
+    `/admin/orders/${orderId}/payments/${paymentId}`,
+  );
+  return data.data;
+}
+
+export async function fetchDispatchList(date: string): Promise<AdminOrder[]> {
+  const { data } = await api.get('/admin/dispatch', { params: { date } });
+  return data.data;
+}
+
+export async function fetchDispatchFile(
+  file: DispatchFile,
+  orderIds: string[],
+): Promise<Blob> {
+  const { data } = await api.get(`/admin/dispatch/${file}`, {
+    params: { orderIds: orderIds.join(',') },
+    responseType: 'blob',
+  });
+  return data;
+}
+
+export async function fetchCustomers({
+  page,
+  limit,
+  search,
+  show,
+  type,
+}: CustomerParams): Promise<CustomerPage> {
+  const { data } = await api.get('/admin/customers', {
+    params: {
+      page,
+      limit,
+      search: search || undefined,
+      show: show || undefined,
+      type: type || undefined,
+    },
+  });
+  return { customers: data.data, total: data.total, dues: data.dues };
+}
+
+export async function fetchCustomer(customerId: string): Promise<Customer> {
+  const { data } = await api.get(`/admin/customers/${customerId}`);
+  return data.data;
+}
+
+export async function fetchSavedAddresses(phone: string): Promise<Address[]> {
+  const { data } = await api.get('/admin/savedAddresses', {
+    params: { phone },
+  });
+  return data.data;
+}
+
+export async function createCustomer(
+  newCustomer: CreateCustomerPayload,
+): Promise<Customer> {
+  const { data } = await api.post('/admin/customers', newCustomer);
+  return data.data;
+}
+
+export async function updateCustomer({
+  customerId,
+  newCustomerData,
+}: UpdateCustomerPayload): Promise<Customer> {
+  const { data } = await api.patch(
+    `/admin/customers/${customerId}`,
+    newCustomerData,
+  );
+  return data.data;
+}
+
+export async function fetchOperators(): Promise<Operator[]> {
+  const { data } = await api.get('/admin/operators');
+  return data.data;
+}
+
+export async function createOperator(newOperator: CreateOperatorPayload) {
+  await api.post('/admin/operators', newOperator);
+}
+
+export async function updateOperator({
+  operatorId,
+  newOperatorData,
+}: UpdateOperatorPayload) {
+  await api.patch(`/admin/operators/${operatorId}`, newOperatorData);
 }
 
 export async function fetchProducts({

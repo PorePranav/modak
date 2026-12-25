@@ -2,8 +2,11 @@ import { useParams } from 'react-router-dom';
 
 import AdminPage from '../../features/admin/AdminPage';
 import AdminSkeleton from '../../features/admin/AdminSkeleton';
+import { isStaffOrder } from '../../features/admin/orders/adminOrderUi';
 import CustomerCard from '../../features/admin/orders/CustomerCard';
+import HistoryCard from '../../features/admin/orders/HistoryCard';
 import InvoiceCard from '../../features/admin/orders/InvoiceCard';
+import OrderTools from '../../features/admin/orders/OrderTools';
 import PaymentsCard from '../../features/admin/orders/PaymentsCard';
 import StatusActions from '../../features/admin/orders/StatusActions';
 import { useAdminOrder } from '../../features/admin/orders/useAdminOrder';
@@ -35,34 +38,24 @@ export default function AdminOrderDetails() {
       </AdminPage>
     );
 
-  const hsnCodes = [
-    ...new Set(order.orderItems.flatMap(({ hsnCode }) => hsnCode ?? [])),
-  ];
-
   return (
     <AdminPage
       title={`Order ${orderNumber(order.id)}`}
       actions={<StatusBadge status={order.status} />}
     >
       <p className="-mt-4 mb-6 text-muted">
-        Placed on {formatDateTime(order.createdAt)}
+        {isStaffOrder(order) ? 'Added' : 'Placed'} on{' '}
+        {formatDateTime(order.createdAt)}
       </p>
       <StatusActions order={order} />
+      <OrderTools order={order} />
       <StatusTracker order={order} />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <div className="space-y-4">
-          <CustomerCard order={order} />
-          <PaymentsCard payments={order.payments} />
-        </div>
-        <div className="space-y-4">
-          <OrderItemsCard order={order} />
-          <InvoiceCard order={order} />
-          {hsnCodes.length > 0 && (
-            <p className="px-2 text-sm text-muted">
-              HSN code: {hsnCodes.join(', ')}
-            </p>
-          )}
-        </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <CustomerCard order={order} />
+        <OrderItemsCard order={order} />
+        <PaymentsCard order={order} />
+        <InvoiceCard order={order} />
+        <HistoryCard events={order.events} />
       </div>
     </AdminPage>
   );

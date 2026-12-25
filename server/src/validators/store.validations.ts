@@ -1,6 +1,8 @@
 import z from 'zod';
 
 import { STORE_STATE } from '../config/store.config';
+import { CustomerType } from '../generated/prisma/enums';
+import { createGstinSchema } from './gstin.validations';
 
 const date = z.iso.date('Date must be in YYYY-MM-DD format');
 
@@ -21,18 +23,13 @@ const optionalText = (label: string, max: number) =>
     .trim()
     .max(max, `${label} can be at most ${max} characters`);
 
-const GSTIN_CHARACTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const invoicePrefix = z
+  .string('Invoice prefix should be text')
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z\d]{1,4}$/, 'Invoice prefix must be 1 to 4 letters or numbers');
 
-const hasValidGstinCheckDigit = (gstin: string) => {
-  const sum = [...gstin.slice(0, 14)].reduce((total, character, index) => {
-    const product =
-      GSTIN_CHARACTERS.indexOf(character) * (index % 2 === 0 ? 1 : 2);
-
-    return total + Math.floor(product / 36) + (product % 36);
-  }, 0);
-
-  return GSTIN_CHARACTERS[(36 - (sum % 36)) % 36] === gstin[14];
-};
+const nextInvoiceNumber = wholeNumber('Next invoice number', 1, 999999);
 
 export const deliveryFeeTiersSchema = z
   .array(
@@ -69,33 +66,21 @@ export const updateStoreSettingsSchema = z
     closesAt: time,
     legalName: optionalText('Legal name', 100),
     registeredAddress: optionalText('Registered address', 250),
-    gstin: z
-      .string('GSTIN should be text')
-      .trim()
-      .toUpperCase()
-      .refine(
-        (gstin) =>
-          !gstin ||
-          (/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[\dA-Z]$/.test(gstin) &&
-            hasValidGstinCheckDigit(gstin)),
-        'This GSTIN is not valid. Please check it for typing mistakes',
-      )
-      .refine(
-        (gstin) => !gstin || gstin.startsWith(STORE_STATE.code),
-        `The GSTIN should start with ${STORE_STATE.code}, for ${STORE_STATE.name}`,
-      ),
+    gstin: createGstinSchema(
+      `The GSTIN should start with ${STORE_STATE.code}, for ${STORE_STATE.name}`,
+    ),
     fssaiNumber: z
       .string('FSSAI number should be text')
       .trim()
       .regex(/^(\d{14})?$/, 'FSSAI number must be 14 digits'),
-    invoicePrefix: z
-      .string('Invoice prefix should be text')
-      .trim()
-      .toUpperCase()
-      .regex(
-        /^[A-Z\d]{0,4}$/,
-        'Invoice prefix can be at most 4 letters or numbers',
-      ),
+    invoicePrefix,
+    wholesalePrefix: invoicePrefix,
+    nextInvoiceNumbers: z
+      .object({
+        [CustomerType.RETAIL]: nextInvoiceNumber,
+        [CustomerType.WHOLESALE]: nextInvoiceNumber,
+      })
+      .partial(),
   })
   .partial()
   .refine(

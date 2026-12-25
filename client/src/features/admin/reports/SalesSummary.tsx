@@ -29,7 +29,7 @@ export default function SalesSummary({ report }: SalesSummaryProps) {
       <StatCard
         label="Refunds"
         value={formatAmount(refunds.totalAmount)}
-        note={`${refunds.orders} ${refunds.orders === 1 ? 'order' : 'orders'} refunded`}
+        note={`${refunds.orders} ${refunds.orders === 1 ? 'refund' : 'refunds'}`}
       />
       <StatCard
         label="GST"

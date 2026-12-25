@@ -2,7 +2,10 @@ import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
+import { parseQuery } from '../utils/utilFunctions';
+import { FulfilmentType } from '../generated/prisma/enums';
 import { prisma } from '../lib/prisma';
+import { savedAddressesQuerySchema } from '../validators/address.validations';
 
 export const getAddressByIdAdmin = catchAsync(
   async (
@@ -42,6 +45,38 @@ export const getUserAddressesAdmin = catchAsync(
       status: 'success',
       length: fetchedAddresses.length,
       data: fetchedAddresses,
+    });
+  },
+);
+
+export const getSavedAddressesAdmin = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const { phone } = parseQuery(savedAddressesQuerySchema, req.query);
+
+    const savedAddresses = await prisma.address.findMany({
+      where: {
+        OR: [
+          { phoneNumber: phone },
+          {
+            user: {
+              orders: {
+                some: {
+                  contactPhone: phone,
+                  fulfilmentType: FulfilmentType.PICKUP,
+                  confirmedAt: { not: null },
+                },
+              },
+            },
+          },
+        ],
+      },
+      orderBy: { id: 'desc' },
+    });
+
+    res.status(200).json({
+      status: 'success',
+      length: savedAddresses.length,
+      data: savedAddresses,
     });
   },
 );

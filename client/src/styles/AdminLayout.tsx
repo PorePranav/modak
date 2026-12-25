@@ -5,6 +5,9 @@ import {
   HiOutlineClipboardDocumentCheck,
   HiOutlineClipboardDocumentList,
   HiOutlineHome,
+  HiOutlineIdentification,
+  HiOutlineTruck,
+  HiOutlineUsers,
 } from 'react-icons/hi2';
 import {
   Link,
@@ -20,9 +23,10 @@ import { useUser } from '../features/authentication/useUser';
 import ErrorMessage from '../ui/ErrorMessage';
 import Logo from '../ui/Logo';
 import NavigationProgress from '../ui/NavigationProgress';
+import { getStaffHome, isStaff } from '../utils/roles';
 
 const adminLinks = [
-  { to: '/admin', label: 'Dashboard', Icon: HiOutlineHome },
+  { to: '/admin', label: 'Dashboard', Icon: HiOutlineHome, adminOnly: true },
   {
     to: '/admin/orders',
     label: 'Orders',
@@ -33,9 +37,32 @@ const adminLinks = [
     label: 'Prep List',
     Icon: HiOutlineClipboardDocumentCheck,
   },
-  { to: '/admin/products', label: 'Products', Icon: HiOutlineCake },
-  { to: '/admin/reports', label: 'Reports', Icon: HiOutlineChartBar },
-  { to: '/admin/store', label: 'Store', Icon: HiOutlineBuildingStorefront },
+  { to: '/admin/dispatch', label: 'Dispatch', Icon: HiOutlineTruck },
+  { to: '/admin/customers', label: 'Customers', Icon: HiOutlineUsers },
+  {
+    to: '/admin/products',
+    label: 'Products',
+    Icon: HiOutlineCake,
+    adminOnly: true,
+  },
+  {
+    to: '/admin/reports',
+    label: 'Reports',
+    Icon: HiOutlineChartBar,
+    adminOnly: true,
+  },
+  {
+    to: '/admin/store',
+    label: 'Store',
+    Icon: HiOutlineBuildingStorefront,
+    adminOnly: true,
+  },
+  {
+    to: '/admin/staff',
+    label: 'Staff',
+    Icon: HiOutlineIdentification,
+    adminOnly: true,
+  },
 ];
 
 const topBarLinkClass =
@@ -60,7 +87,19 @@ export default function AdminLayout() {
       <Navigate to="/login" replace state={{ from: `${pathname}${search}` }} />
     );
 
-  if (user.role !== 'ADMIN') return <Navigate to="/" replace />;
+  if (!isStaff(user)) return <Navigate to="/" replace />;
+
+  const isAdmin = user.role === 'ADMIN';
+  const links = adminLinks.filter(({ adminOnly }) => isAdmin || !adminOnly);
+  const isAdminOnlyPage = adminLinks.some(
+    ({ to, adminOnly }) =>
+      adminOnly &&
+      (pathname.replace(/\/$/, '') === to ||
+        (to !== '/admin' && pathname.startsWith(`${to}/`))),
+  );
+
+  if (!isAdmin && isAdminOnlyPage)
+    return <Navigate to={getStaffHome(user)} replace />;
 
   return (
     <>
@@ -69,23 +108,25 @@ export default function AdminLayout() {
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link
             viewTransition
-            to="/admin"
+            to={getStaffHome(user)}
             className="flex items-center gap-3 text-lg font-extrabold"
           >
             <Logo alt="" className="h-12 rounded-lg" />
-            Admin
+            {isAdmin ? 'Admin' : user.name.split(' ')[0]}
           </Link>
           <div className="ml-auto flex items-center">
-            <Link viewTransition to="/" className={topBarLinkClass}>
-              View Website
-            </Link>
+            {isAdmin && (
+              <Link viewTransition to="/" className={topBarLinkClass}>
+                View Website
+              </Link>
+            )}
             <button
               type="button"
               disabled={isLoggingOut}
               onClick={() => logout()}
               className={topBarLinkClass}
             >
-              {isLoggingOut ? 'Logging out...' : 'Log out'}
+              {isLoggingOut ? 'Logging out...' : 'Log Out'}
             </button>
           </div>
         </div>
@@ -93,12 +134,12 @@ export default function AdminLayout() {
 
       <div className="mx-auto max-w-7xl lg:grid lg:grid-cols-[13rem_1fr] print:block">
         <nav
-          aria-label="Admin"
+          aria-label={isAdmin ? 'Admin' : 'Operator'}
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface print:hidden lg:sticky lg:inset-auto lg:top-16 lg:h-[calc(100svh-4rem)] lg:self-start lg:border-t-0 lg:border-r"
         >
-          <ul className="grid grid-cols-6 lg:grid-cols-1 lg:gap-1 lg:p-4">
-            {adminLinks.map(({ to, label, Icon }) => (
-              <li key={to}>
+          <ul className="flex overflow-x-auto lg:flex-col lg:gap-1 lg:p-4">
+            {links.map(({ to, label, Icon }) => (
+              <li key={to} className="min-w-17 flex-1 lg:flex-none">
                 <NavLink
                   viewTransition
                   to={to}

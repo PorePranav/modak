@@ -1,5 +1,6 @@
 import { STORE_NAME, STORE_STATE } from '../config/store.config';
 import { getGstLines } from './gstUtils';
+import { formatAddress, getOrderNumber, isStaffOrder } from './orderUtils';
 import {
   createPdf,
   formatDate,
@@ -34,18 +35,22 @@ type InvoiceOrder = Prisma.OrderGetPayload<{
   include: { orderItems: true; deliveryAddress: true };
 }>;
 
-type InvoiceDocument = {
-  order: InvoiceOrder;
-  seller: InvoiceSeller;
-  issued: { number: string; issuedAt: Date } | null;
+type InvoiceBuyer = {
+  buyerName: string | null;
+  buyerAddress: string | null;
+  buyerGstin: string | null;
 };
 
-const formatAddress = (address: InvoiceOrder['deliveryAddress']) =>
-  address &&
-  `${address.flatNumber}, ${address.buildingName}, ${address.roadName}, ${address.area}, ${STORE_STATE.name} ${address.postalCode}`;
+type InvoiceDocument = {
+  order: InvoiceOrder;
+  buyer: InvoiceBuyer | null;
+  seller: InvoiceSeller;
+  issued: { number: string; issuedAt: Date; cancelledAt: Date | null } | null;
+};
 
 export const createInvoicePdf = ({
   order,
+  buyer,
   seller,
   issued,
 }: InvoiceDocument): Promise<Buffer> => {
@@ -62,6 +67,15 @@ export const createInvoicePdf = ({
 
   if (!issued) {
     write('DRAFT. This is a preview and not a valid tax invoice.', {
+      bold: true,
+      size: 11,
+      color: DRAFT_COLOR,
+    });
+    doc.moveDown(0.5);
+  }
+
+  if (issued?.cancelledAt) {
+    write(`CANCELLED on ${formatDate(issued.cancelledAt)}.`, {
       bold: true,
       size: 11,
       color: DRAFT_COLOR,
@@ -99,7 +113,7 @@ export const createInvoicePdf = ({
     `Invoice date: ${issued ? formatDate(issued.issuedAt) : '[given when the invoice is issued]'}`,
     right,
   );
-  write(`Order no.: #${order.id.slice(-8).toUpperCase()}`, right);
+  write(`Order no.: ${getOrderNumber(order.id)}`, right);
   write(`Order date: ${formatDate(order.createdAt)}`, right);
 
   doc.y = Math.max(sellerBottom, doc.y) + 12;
@@ -108,10 +122,24 @@ export const createInvoicePdf = ({
 
   const customerTop = doc.y;
   write('Bill to', { color: MUTED_COLOR, width: halfWidth });
-  write(order.contactName, { bold: true, width: halfWidth });
+  write(buyer?.buyerName || order.contactName, {
+    bold: true,
+    width: halfWidth,
+  });
+  if (buyer?.buyerGstin)
+    write(`GSTIN: ${buyer.buyerGstin}`, { width: halfWidth });
   write(`Phone: ${order.contactPhone}`, { width: halfWidth });
-  const deliveryAddress = formatAddress(order.deliveryAddress);
-  if (deliveryAddress) write(deliveryAddress, { width: halfWidth });
+  const deliveryAddress = formatAddress(
+    order.deliveryAddress,
+    STORE_STATE.name,
+  );
+  const billingAddress = buyer?.buyerAddress || deliveryAddress;
+  if (billingAddress) write(billingAddress, { width: halfWidth });
+  if (deliveryAddress && deliveryAddress !== billingAddress) {
+    doc.y += 4;
+    write('Deliver to', { color: MUTED_COLOR, width: halfWidth });
+    write(deliveryAddress, { width: halfWidth });
+  }
   const customerBottom = doc.y;
 
   write(`Place of supply: ${STORE_STATE.name} (${STORE_STATE.code})`, {
@@ -132,7 +160,9 @@ export const createInvoicePdf = ({
       const halfRate = `${line.gstRate.div(2).toString()}%`;
 
       return [
-        line.description,
+        line.discount.gt(0)
+          ? `${line.description}\nDiscount ${line.discountPercent ? `${line.discountPercent}%, ` : ''}₹${formatMoney(line.discount)}`
+          : line.description,
         line.hsnCode,
         `${line.quantity} Nos`,
         formatMoney(line.unitPrice),
@@ -151,6 +181,9 @@ export const createInvoicePdf = ({
     ['Taxable value', order.taxableValue],
     ['CGST', order.cgstAmount],
     ['SGST', order.sgstAmount],
+    ...(order.roundOff.isZero()
+      ? []
+      : ([['Round off', order.roundOff]] as const)),
     ['Total', order.totalAmount],
   ] as const;
 
@@ -170,9 +203,8 @@ export const createInvoicePdf = ({
   }
 
   doc.y += 8;
-  write('Paid online through Razorpay. All amounts are in Indian rupees.', {
-    color: MUTED_COLOR,
-  });
+  if (!isStaffOrder(order))
+    write('Paid online through Razorpay.', { color: MUTED_COLOR });
   write('This is a computer generated invoice.', { color: MUTED_COLOR });
 
   return finish();

@@ -33,6 +33,7 @@ export default function StatusActions({ order }: StatusActionsProps) {
             </Modal.Open>
             <Modal.Window name={status} label="Change order status">
               <ConfirmStatus
+                order={order}
                 status={status}
                 disabled={isUpdating}
                 onConfirm={(onDone) =>

@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import ErrorMessage from './ErrorMessage';
 import { useUser } from '../features/authentication/useUser';
 import PageLayout from '../styles/PageLayout';
+import { getStaffHome, isStaff } from '../utils/roles';
 
 const ProtectedRoute = () => {
   const { isPending, user, error, refetch } = useUser();
@@ -21,7 +22,7 @@ const ProtectedRoute = () => {
     );
   }
 
-  if (user?.role === 'ADMIN') return <Navigate to="/admin" replace />;
+  if (isStaff(user)) return <Navigate to={getStaffHome(user)} replace />;
 
   return <Outlet />;
 };

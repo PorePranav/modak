@@ -209,6 +209,8 @@
 }
 
 .react-datepicker-popper {
+  width: 320px;
+  max-width: calc(100vw - 2rem);
   z-index: 9999;
 }
 

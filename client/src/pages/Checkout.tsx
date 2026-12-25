@@ -14,6 +14,7 @@ import PickupSection, {
 } from '../features/checkout/PickupSection';
 import { useDeliveryFee } from '../features/checkout/useDeliveryFee';
 import { usePlaceOrder } from '../features/checkout/usePlaceOrder';
+import PolicyLink from '../features/policies/PolicyLink';
 import StoreNotice from '../features/store/StoreNotice';
 import { useStore } from '../features/store/useStore';
 import PageLayout from '../styles/PageLayout';
@@ -275,7 +276,19 @@ export default function Checkout() {
           )}
 
           <p className="mt-4 text-sm font-semibold">
-            Orders cannot be changed, cancelled or refunded once placed.
+            Orders cannot be changed or cancelled once placed. Refunds are only
+            for damaged, wrong, missing or late items.
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            By paying, you agree to our{' '}
+            <PolicyLink to="/terms" newTab>
+              terms
+            </PolicyLink>{' '}
+            and{' '}
+            <PolicyLink to="/refunds" newTab>
+              refund policy
+            </PolicyLink>
+            .
           </p>
           <button
             type="submit"

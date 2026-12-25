@@ -1,8 +1,11 @@
+import { Link } from 'react-router-dom';
+
 import { cardClass } from '../../../styles/classes';
 import type { AdminOrder } from '../../../types/adminTypes';
 import { formatDate } from '../../../utils/dates';
 import { formatAddress } from '../../addresses/addressUi';
-import { isOverdue } from './adminOrderUi';
+import WholesaleBadge from '../customers/WholesaleBadge';
+import { isOverdue, sourceLabels } from './adminOrderUi';
 
 type CustomerCardProps = {
   order: AdminOrder;
@@ -10,8 +13,16 @@ type CustomerCardProps = {
 
 const linkClass = 'font-bold text-primary underline-offset-4 hover:underline';
 
+function getMapUrl(address: NonNullable<AdminOrder['deliveryAddress']>) {
+  const { latitude, longitude } = address;
+  const query =
+    latitude && longitude ? `${latitude},${longitude}` : formatAddress(address);
+
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
 export default function CustomerCard({ order }: CustomerCardProps) {
-  const { user, deliveryAddress, contactName, contactPhone } = order;
+  const { user, customer, deliveryAddress, contactName, contactPhone } = order;
 
   return (
     <section className={`${cardClass} p-5 sm:p-6`}>
@@ -20,7 +31,21 @@ export default function CustomerCard({ order }: CustomerCardProps) {
         {formatDate(order.requestedDate)}
       </h2>
       {isOverdue(order) && <p className="font-bold text-danger">Overdue</p>}
-      <p className="mt-3 font-bold wrap-break-word">{contactName}</p>
+      <p className="mt-3 font-bold wrap-break-word">
+        {customer ? (
+          <Link
+            viewTransition
+            to={`/admin/customers/${customer.id}`}
+            className={linkClass}
+          >
+            {contactName}
+          </Link>
+        ) : (
+          contactName
+        )}{' '}
+        <WholesaleBadge type={order.customerType} />
+      </p>
+      {customer?.gstin && <p>GSTIN: {customer.gstin}</p>}
       <p>
         <a href={`tel:+91${contactPhone}`} className={linkClass}>
           {contactPhone}
@@ -31,12 +56,14 @@ export default function CustomerCard({ order }: CustomerCardProps) {
           <p className="mt-3 wrap-break-word">
             {formatAddress(deliveryAddress)}
           </p>
-          <p className="text-sm text-muted">
-            {Number(deliveryAddress.distanceFromStore).toFixed(1)} km from the
-            outlet
-          </p>
+          {deliveryAddress.distanceFromStore && (
+            <p className="text-sm text-muted">
+              {Number(deliveryAddress.distanceFromStore).toFixed(1)} km from the
+              outlet
+            </p>
+          )}
           <a
-            href={`https://www.google.com/maps/search/?api=1&query=${deliveryAddress.latitude},${deliveryAddress.longitude}`}
+            href={getMapUrl(deliveryAddress)}
             target="_blank"
             rel="noreferrer"
             className={`${linkClass} mt-1 inline-block`}
@@ -45,8 +72,17 @@ export default function CustomerCard({ order }: CustomerCardProps) {
           </a>
         </>
       )}
+      {order.notes && (
+        <p className="mt-4 rounded-2xl bg-warning/25 px-4 py-3 whitespace-pre-line wrap-break-word">
+          {order.notes}
+        </p>
+      )}
       <p className="mt-4 border-t border-border pt-4 text-sm wrap-break-word text-muted">
-        Account: {user.name}, {user.email}
+        {user
+          ? `Account: ${user.name}, ${user.email}`
+          : `${sourceLabels[order.source]} order${
+              order.takenBy ? `, taken by ${order.takenBy.name}` : ''
+            }`}
       </p>
     </section>
   );

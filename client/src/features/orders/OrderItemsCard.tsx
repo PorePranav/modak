@@ -10,7 +10,9 @@ type OrderItemsCardProps = {
     | 'fulfilmentType'
     | 'orderItems'
     | 'subtotal'
+    | 'discountAmount'
     | 'deliveryCharge'
+    | 'roundOff'
     | 'totalAmount'
     | 'taxableValue'
     | 'cgstAmount'
@@ -28,13 +30,23 @@ export default function OrderItemsCard({ order }: OrderItemsCardProps) {
         {order.orderItems.map((item) => (
           <PriceRow
             key={item.id}
-            label={`${item.quantity} × ${item.productName} (${item.optionLabel})`}
+            label={`${item.quantity} × ${item.productName} (${item.optionLabel})${
+              Number(item.discountPercent) > 0
+                ? `, ${Number(item.discountPercent)}% off`
+                : ''
+            }`}
             value={formatAmount(item.totalPrice)}
           />
         ))}
       </dl>
       <dl className="mt-4 space-y-2 border-t border-border pt-4">
         <PriceRow label="Subtotal" value={formatAmount(order.subtotal)} />
+        {Number(order.discountAmount) > 0 && (
+          <PriceRow
+            label="Discount"
+            value={`- ${formatAmount(order.discountAmount)}`}
+          />
+        )}
         <PriceRow
           label={isPickup ? 'Pickup' : 'Delivery'}
           value={
@@ -43,6 +55,9 @@ export default function OrderItemsCard({ order }: OrderItemsCardProps) {
               : formatAmount(order.deliveryCharge)
           }
         />
+        {Number(order.roundOff) !== 0 && (
+          <PriceRow label="Round off" value={formatAmount(order.roundOff)} />
+        )}
         <PriceRow
           strong
           label="Total"

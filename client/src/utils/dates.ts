@@ -75,3 +75,12 @@ export function formatDateTime(value: string): string {
     minute: '2-digit',
   }).format(new Date(value));
 }
+
+export function getFinancialYear() {
+  const [year, month] = getTodayInIndia().split('-').map(Number);
+  const startYear = month >= 4 ? year : year - 1;
+
+  return [startYear, startYear + 1]
+    .map((financialYear) => String(financialYear).slice(-2))
+    .join('');
+}

@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { fetchSalesReport as fetchSalesReportApi } from '../../../services/apiAdmin';
-import type { ReportPeriod } from '../../../types/adminTypes';
+import type { ReportParams } from '../../../types/adminTypes';
 
-export function useSalesReport({ from, to }: ReportPeriod) {
+export function useSalesReport({ from, to, customerType }: ReportParams) {
   const {
     data: report,
     isPending,
@@ -11,8 +11,8 @@ export function useSalesReport({ from, to }: ReportPeriod) {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['admin', 'sales-report', from, to],
-    queryFn: () => fetchSalesReportApi({ from, to }),
+    queryKey: ['admin', 'sales-report', from, to, customerType],
+    queryFn: () => fetchSalesReportApi({ from, to, customerType }),
     placeholderData: keepPreviousData,
   });
 

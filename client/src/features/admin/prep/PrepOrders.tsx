@@ -2,14 +2,20 @@ import { Link } from 'react-router-dom';
 
 import { cardClass } from '../../../styles/classes';
 import type { PrepOrder } from '../../../types/adminTypes';
+import { formatDate } from '../../../utils/dates';
 import { orderNumber, statusLabels } from '../../orders/orderUi';
 
 type PrepOrdersProps = {
   title: string;
   orders: PrepOrder[];
+  showDate: boolean;
 };
 
-export default function PrepOrders({ title, orders }: PrepOrdersProps) {
+export default function PrepOrders({
+  title,
+  orders,
+  showDate,
+}: PrepOrdersProps) {
   if (orders.length === 0) return null;
 
   return (
@@ -47,8 +53,18 @@ export default function PrepOrders({ title, orders }: PrepOrdersProps) {
                   {item.quantity} × {item.productName} ({item.optionLabel})
                 </li>
               ))}
+              {order.notes && (
+                <li className="font-bold wrap-break-word">
+                  Note: {order.notes}
+                </li>
+              )}
             </ul>
-            <p className="text-sm font-semibold">
+            <p className="text-sm font-semibold sm:text-right">
+              {showDate && (
+                <span className="block font-bold">
+                  {formatDate(order.requestedDate)}
+                </span>
+              )}
               {statusLabels[order.status]}
             </p>
           </li>

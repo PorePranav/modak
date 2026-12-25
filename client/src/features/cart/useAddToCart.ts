@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type { ApiError } from '../../services/api';
 import { addCartItem as addCartItemApi } from '../../services/apiCart';
 import type { AddCartItemPayload } from '../../types/types';
+import { isStaff } from '../../utils/roles';
 import type { AuthRedirectState } from '../authentication/useAuthRedirect';
 import { useUser } from '../authentication/useUser';
 
@@ -43,8 +44,7 @@ export function useAddToCart() {
   });
 
   function addToCart(newItem: AddCartItemPayload) {
-    if (user?.role === 'ADMIN')
-      toast.error('Log in with a customer account to order');
+    if (isStaff(user)) toast.error('Log in with a customer account to order');
     else if (user) mutate(newItem);
     else askToLogin(newItem);
   }

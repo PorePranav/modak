@@ -1,5 +1,7 @@
 import z from 'zod';
 
+import { phoneSchema } from './common.validations';
+
 export const createAddressSchema = z.object({
   fullName: z
     .string()
@@ -39,3 +41,5 @@ export const createAddressSchema = z.object({
 });
 
 export const updateAddressSchema = createAddressSchema.partial();
+
+export const savedAddressesQuerySchema = z.object({ phone: phoneSchema });

@@ -15,7 +15,9 @@ export default function StatusTracker({ order }: StatusTrackerProps) {
   if (currentStep === -1) return null;
 
   return (
-    <ol className={`${cardClass} mb-4 grid grid-cols-3 px-3 py-6`}>
+    <ol
+      className={`${cardClass} mb-4 grid auto-cols-fr grid-flow-col px-3 py-6`}
+    >
       {steps.map((step, i) => {
         const isDone = i <= currentStep;
 

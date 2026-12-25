@@ -4,15 +4,18 @@ import PDFDocument from 'pdfkit';
 import { STORE_NAME } from '../config/store.config';
 import type { Prisma } from '../generated/prisma/client';
 
-const REGULAR_FONT = join(process.cwd(), 'assets/fonts/Mukta-Regular.ttf');
-const BOLD_FONT = join(process.cwd(), 'assets/fonts/Mukta-Bold.ttf');
+export const REGULAR_FONT = join(
+  process.cwd(),
+  'assets/fonts/Mukta-Regular.ttf',
+);
+export const BOLD_FONT = join(process.cwd(), 'assets/fonts/Mukta-Bold.ttf');
 
 export const PAGE_MARGIN = 40;
 export const PAGE_WIDTH = 595.28 - PAGE_MARGIN * 2;
 const PAGE_BOTTOM = 841.89 - PAGE_MARGIN;
 const CELL_PADDING = 5;
 
-const TEXT_COLOR = '#222222';
+export const TEXT_COLOR = '#222222';
 export const MUTED_COLOR = '#666666';
 const LINE_COLOR = '#cccccc';
 
@@ -36,6 +39,16 @@ export const formatDate = (date: Date) =>
     year: 'numeric',
   }).format(date);
 
+export const collectPdf = (doc: PDFKit.PDFDocument) => {
+  const chunks: Buffer[] = [];
+
+  return new Promise<Buffer>((resolve, reject) => {
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+};
+
 export const createPdf = (info: { Title: string; CreationDate?: Date }) => {
   const doc = new PDFDocument({
     size: 'A4',
@@ -45,12 +58,7 @@ export const createPdf = (info: { Title: string; CreationDate?: Date }) => {
     info: { Author: STORE_NAME, ...info },
   });
 
-  const chunks: Buffer[] = [];
-  const finished = new Promise<Buffer>((resolve, reject) => {
-    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-  });
+  const finished = collectPdf(doc);
 
   const write = (
     text: string,

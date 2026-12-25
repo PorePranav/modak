@@ -1,5 +1,5 @@
 import AppError from './AppError';
-import { toDateOnly } from './utilFunctions';
+import { formatDate } from './pdfUtils';
 import { Prisma } from '../generated/prisma/client';
 import type { StoreSettings } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
@@ -40,7 +40,7 @@ export const checkStoreAcceptsOrder = async (
 
   if (blockedDate)
     throw new AppError(
-      `We are not taking orders for ${toDateOnly(requestedDate)}${
+      `We are not taking orders for ${formatDate(requestedDate)}${
         blockedDate.reason ? ` (${blockedDate.reason})` : ''
       }. Please choose another date`,
       400,

@@ -57,6 +57,10 @@ const router = createBrowserRouter(
           />
           <Route path="/login" lazy={lazyPage('Login')} />
           <Route path="/signup" lazy={lazyPage('Signup')} />
+          <Route path="/terms" lazy={lazyPage('Terms')} />
+          <Route path="/privacy" lazy={lazyPage('Privacy')} />
+          <Route path="/refunds" lazy={lazyPage('Refunds')} />
+          <Route path="/delivery" lazy={lazyPage('Delivery')} />
           <Route element={<ProtectedRoute />}>
             <Route path="/cart" lazy={lazyPage('Cart')} />
             <Route path="/checkout" lazy={lazyPage('Checkout')} />
@@ -79,16 +83,26 @@ const router = createBrowserRouter(
       >
         <Route index lazy={lazyAdminPage('Dashboard')} />
         <Route path="orders" lazy={lazyAdminPage('AdminOrders')} />
+        <Route path="orders/new" lazy={lazyAdminPage('NewOrder')} />
         <Route
           path="orders/:orderId"
           lazy={lazyAdminPage('AdminOrderDetails')}
         />
+        <Route path="orders/:orderId/edit" lazy={lazyAdminPage('EditOrder')} />
         <Route path="prep" lazy={lazyAdminPage('PrepList')} />
+        <Route path="dispatch" lazy={lazyAdminPage('Dispatch')} />
+        <Route path="customers" lazy={lazyAdminPage('Customers')} />
+        <Route path="customers/new" lazy={lazyAdminPage('NewCustomer')} />
+        <Route
+          path="customers/:customerId"
+          lazy={lazyAdminPage('CustomerDetails')}
+        />
         <Route path="products" lazy={lazyAdminPage('AdminProducts')} />
         <Route path="products/new" lazy={lazyAdminPage('NewProduct')} />
         <Route path="products/:productId" lazy={lazyAdminPage('EditProduct')} />
         <Route path="reports" lazy={lazyAdminPage('SalesReport')} />
         <Route path="store" lazy={lazyAdminPage('StoreControls')} />
+        <Route path="staff" lazy={lazyAdminPage('Staff')} />
         <Route path="*" lazy={lazyAdminPage('AdminNotFound')} />
       </Route>
     </>,

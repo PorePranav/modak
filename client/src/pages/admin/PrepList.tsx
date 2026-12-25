@@ -1,42 +1,30 @@
-import {
-  HiChevronLeft,
-  HiChevronRight,
-  HiOutlinePrinter,
-} from 'react-icons/hi2';
+import { HiOutlinePrinter } from 'react-icons/hi2';
 import { useSearchParams } from 'react-router-dom';
 
 import AdminPage from '../../features/admin/AdminPage';
 import AdminSkeleton from '../../features/admin/AdminSkeleton';
+import PrepFilters from '../../features/admin/prep/PrepFilters';
 import PrepOrders from '../../features/admin/prep/PrepOrders';
 import PrepTotals from '../../features/admin/prep/PrepTotals';
 import { usePrepList } from '../../features/admin/prep/usePrepList';
-import {
-  inputClass,
-  primaryButton,
-  secondaryButton,
-} from '../../styles/classes';
+import { primaryButton } from '../../styles/classes';
+import type { PrepParams } from '../../types/adminTypes';
 import EmptyState from '../../ui/EmptyState';
 import ErrorMessage from '../../ui/ErrorMessage';
-import {
-  addDays,
-  formatDate,
-  fromDateOnly,
-  getTodayInIndia,
-  toDateOnly,
-} from '../../utils/dates';
+import { formatDate, getTodayInIndia } from '../../utils/dates';
 
 export default function PrepList() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const date = searchParams.get('date') || getTodayInIndia();
-  const { prepList, isPending, error, refetch } = usePrepList(date);
-
-  function goToDate(newDate: string) {
-    setSearchParams(newDate ? { date: newDate } : {});
-  }
-
-  function moveDays(days: number) {
-    goToDate(toDateOnly(addDays(fromDateOnly(date), days)));
-  }
+  const from = searchParams.get('from') || getTodayInIndia();
+  const params: PrepParams = {
+    from,
+    to: searchParams.get('to') || from,
+    show: searchParams.get('show') === 'ALL' ? 'ALL' : 'TO_MAKE',
+  };
+  const isOneDay = params.from === params.to;
+  const isToMake = params.show === 'TO_MAKE';
+  const { prepList, isPending, isPlaceholderData, error, refetch } =
+    usePrepList(params);
 
   return (
     <AdminPage
@@ -44,7 +32,7 @@ export default function PrepList() {
       actions={
         <button
           type="button"
-          disabled={!prepList?.orders.length}
+          disabled={!prepList?.orders.length || isPlaceholderData}
           onClick={() => window.print()}
           className={`${primaryButton} print:hidden`}
         >
@@ -53,32 +41,22 @@ export default function PrepList() {
         </button>
       }
     >
-      <div className="mb-4 flex max-w-md gap-2 print:hidden">
-        <button
-          type="button"
-          aria-label="Previous day"
-          onClick={() => moveDays(-1)}
-          className={secondaryButton}
-        >
-          <HiChevronLeft className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <input
-          type="date"
-          aria-label="Date"
-          value={date}
-          onChange={(e) => goToDate(e.target.value)}
-          className={inputClass}
-        />
-        <button
-          type="button"
-          aria-label="Next day"
-          onClick={() => moveDays(1)}
-          className={secondaryButton}
-        >
-          <HiChevronRight className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-      <p className="mb-4 text-xl font-extrabold">{formatDate(date)}</p>
+      <PrepFilters
+        params={params}
+        onChange={(newParams) =>
+          setSearchParams({ ...params, ...newParams }, { replace: true })
+        }
+      />
+      <p className="mb-4 text-xl font-extrabold">
+        {isOneDay
+          ? formatDate(params.from)
+          : `${formatDate(params.from)} to ${formatDate(params.to)}`}
+        <span className="block text-sm font-semibold text-muted">
+          {isToMake
+            ? 'Confirmed orders that are not packed yet'
+            : 'All orders, packed and sent ones too'}
+        </span>
+      </p>
 
       {isPending ? (
         <AdminSkeleton rows={3} />
@@ -90,24 +68,33 @@ export default function PrepList() {
       ) : prepList.orders.length === 0 ? (
         <EmptyState
           title="Nothing to make"
-          message="There are no paid orders for this date."
+          message={
+            isToMake
+              ? 'Every order for these dates is packed, or there are none.'
+              : 'There are no orders for these dates.'
+          }
         />
       ) : (
-        <>
+        <div
+          aria-busy={isPlaceholderData}
+          className={`transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}
+        >
           <PrepTotals items={prepList.items} />
           <PrepOrders
             title="Pickup"
+            showDate={!isOneDay}
             orders={prepList.orders.filter(
               ({ fulfilmentType }) => fulfilmentType === 'PICKUP',
             )}
           />
           <PrepOrders
             title="Delivery"
+            showDate={!isOneDay}
             orders={prepList.orders.filter(
               ({ fulfilmentType }) => fulfilmentType === 'DELIVERY',
             )}
           />
-        </>
+        </div>
       )}
     </AdminPage>
   );

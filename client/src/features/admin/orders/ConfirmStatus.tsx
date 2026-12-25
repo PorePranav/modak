@@ -1,8 +1,12 @@
 import { primaryButton, secondaryButton } from '../../../styles/classes';
+import type { AdminOrderDetails } from '../../../types/adminTypes';
 import type { OrderStatus } from '../../../types/types';
+import { formatAmount } from '../../../utils/currency';
 import { statusLabels } from '../../orders/orderUi';
+import { isLeavingShop, isStaffOrder } from './adminOrderUi';
 
 type ConfirmStatusProps = {
+  order: AdminOrderDetails;
   status: OrderStatus;
   onConfirm: (onDone?: () => void) => void;
   onCloseModal?: () => void;
@@ -10,11 +14,17 @@ type ConfirmStatusProps = {
 };
 
 export default function ConfirmStatus({
+  order,
   status,
   onConfirm,
   onCloseModal,
   disabled,
 }: ConfirmStatusProps) {
+  const isStaff = isStaffOrder(order);
+  const balanceDue = Number(order.balanceDue);
+  const isLeaving = isLeavingShop(status);
+  const isCompleting = status === 'PICKED_UP' || status === 'DELIVERED';
+
   return (
     <div className="space-y-6">
       <div className="space-y-2 pr-10">
@@ -27,8 +37,30 @@ export default function ConfirmStatus({
             dashboard first.
           </p>
         )}
+        {isStaff && balanceDue > 0 && (isLeaving || isCompleting) && (
+          <p className="font-bold text-danger">
+            {formatAmount(balanceDue)} is still due on this order.
+          </p>
+        )}
+        {isCompleting ? (
+          <p>
+            After this, the order is read only.
+            {isStaff &&
+              balanceDue > 0 &&
+              ' You can still record the money that is due.'}
+          </p>
+        ) : (
+          isStaff &&
+          isLeaving && (
+            <p>
+              After this, the order and its invoice cannot be edited and only an
+              admin can cancel the order.
+            </p>
+          )
+        )}
         <p className="text-muted">
-          The customer sees the new status. You cannot change it back.
+          {!isStaff && 'The customer sees the new status. '}
+          You cannot change it back.
         </p>
       </div>
 

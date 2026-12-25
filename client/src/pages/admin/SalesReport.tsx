@@ -8,7 +8,13 @@ import { getReportPeriods } from '../../features/admin/reports/reportPeriods';
 import ReportBreakdown from '../../features/admin/reports/ReportBreakdown';
 import SalesSummary from '../../features/admin/reports/SalesSummary';
 import { useSalesReport } from '../../features/admin/reports/useSalesReport';
+import {
+  customerTypeFilters,
+  readCustomerType,
+} from '../../features/admin/customers/customerUi';
 import { cardClass } from '../../styles/classes';
+import type { ReportParams } from '../../types/adminTypes';
+import ChipGroup from '../../ui/ChipGroup';
 import ErrorMessage from '../../ui/ErrorMessage';
 
 const countLabel = (count: number, noun: string) =>
@@ -20,8 +26,17 @@ export default function SalesReport() {
   const from = searchParams.get('from') || thisMonth.from;
   const to = searchParams.get('to') || thisMonth.to;
 
+  const customerType = readCustomerType(searchParams.get('customers'));
+
   const { report, isPending, isPlaceholderData, error, refetch } =
-    useSalesReport({ from, to });
+    useSalesReport({ from, to, customerType });
+
+  function applyFilters({ customerType, ...period }: ReportParams) {
+    setSearchParams(
+      { ...period, ...(customerType && { customers: customerType }) },
+      { replace: true },
+    );
+  }
 
   const ordersInReport = report
     ? report.sales.orders + report.refunds.orders
@@ -43,15 +58,25 @@ export default function SalesReport() {
       title="Sales"
       actions={
         <ExportMenu
-          period={{ from, to }}
+          params={{ from, to, customerType }}
           disabled={ordersInExport === 0 || isPlaceholderData}
         />
       }
     >
       <PeriodPicker
         period={{ from, to }}
-        onChange={(period) => setSearchParams(period, { replace: true })}
+        onChange={(period) => applyFilters({ ...period, customerType })}
       />
+      <div className="mb-6">
+        <ChipGroup
+          label="Customers"
+          value={customerType || 'ALL'}
+          options={customerTypeFilters}
+          onChange={(type) =>
+            applyFilters({ from, to, customerType: readCustomerType(type) })
+          }
+        />
+      </div>
 
       {isPending ? (
         <AdminSkeleton rows={3} />
@@ -73,6 +98,10 @@ export default function SalesReport() {
               There are no sales between these dates.
             </p>
           )}
+          <p className="mt-6 px-2 text-sm text-muted">
+            Website orders count on the day they are paid. Orders added by staff
+            count on the day they leave the shop.
+          </p>
           {leftOutLabel && (
             <p className="mt-6 px-2 text-sm text-muted">
               Not counted here: {leftOutLabel} from before GST was saved on

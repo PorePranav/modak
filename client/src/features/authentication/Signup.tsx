@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router-dom';
 
 import { inputClass, labelClass, primaryButton } from '../../styles/classes';
 import PasswordInput from '../../ui/PasswordInput';
+import PolicyLink from '../policies/PolicyLink';
 import AuthCard from './AuthCard';
 import { getLandingPath, useAuthRedirect } from './useAuthRedirect';
 import { useSignup } from './useSignup';
@@ -119,6 +120,19 @@ export default function Signup() {
             onChange={handleChange}
           />
         </div>
+
+        <p className="text-sm text-muted">
+          By creating an account, you confirm that you are 18 or older and agree
+          to our{' '}
+          <PolicyLink to="/terms" newTab>
+            terms
+          </PolicyLink>{' '}
+          and{' '}
+          <PolicyLink to="/privacy" newTab>
+            privacy policy
+          </PolicyLink>
+          .
+        </p>
 
         <button
           type="submit"

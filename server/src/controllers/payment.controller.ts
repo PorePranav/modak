@@ -9,6 +9,7 @@ import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
 import { calculateGst, sumGst } from '../utils/gstUtils';
 import { issueInvoice } from '../utils/invoiceUtils';
+import { formatDate } from '../utils/pdfUtils';
 import { isUniqueConstraintError } from '../utils/prismaErrors';
 import {
   checkStoreAcceptsOrder,
@@ -19,7 +20,6 @@ import {
 import {
   getEarliestOrderDate,
   getRazorpayInstance,
-  toDateOnly,
 } from '../utils/utilFunctions';
 import {
   FulfilmentType,
@@ -96,6 +96,7 @@ const recordCapturedPayment = async (
   };
 
   const confirmedAt = new Date();
+  const { userId } = order;
 
   await prisma.$transaction(async (tx) => {
     await tx.payment.upsert({
@@ -103,7 +104,7 @@ const recordCapturedPayment = async (
       create: {
         ...paymentData,
         razorpayPaymentId: payment.id,
-        userId: order.userId,
+        userId,
         orderId: order.id,
       },
       update: paymentData,
@@ -123,6 +124,7 @@ const recordCapturedPayment = async (
       data: {
         status: OrderStatus.CONFIRMED,
         paymentStatus: true,
+        amountPaid: order.totalAmount,
         checkoutKey: null,
         confirmedAt,
         refundedAt: null,
@@ -136,11 +138,19 @@ const recordCapturedPayment = async (
       select: { productOptionId: true },
     });
 
-    await tx.cartItem.deleteMany({
-      where: {
-        cart: { userId: order.userId },
-        productOptionId: { in: orderItems.map((item) => item.productOptionId) },
-      },
+    if (userId)
+      await tx.cartItem.deleteMany({
+        where: {
+          cart: { userId },
+          productOptionId: {
+            in: orderItems.map((item) => item.productOptionId),
+          },
+        },
+      });
+
+    await tx.customer.createMany({
+      data: { name: order.contactName, phone: order.contactPhone },
+      skipDuplicates: true,
     });
 
     await issueInvoice(tx, order, confirmedAt);
@@ -149,10 +159,12 @@ const recordCapturedPayment = async (
   return isExpectedAmount;
 };
 
-const fetchOrderPayments = async (order: Order) => {
-  const { items: payments } = await getRazorpayInstance().orders.fetchPayments(
-    order.razorpayOrderId,
-  );
+const fetchOrderPayments = async ({ id, razorpayOrderId }: Order) => {
+  if (!razorpayOrderId)
+    throw new AppError(`Order ${id} was not placed on the website`, 400);
+
+  const { items: payments } =
+    await getRazorpayInstance().orders.fetchPayments(razorpayOrderId);
 
   return {
     capturedPayment: payments.find(({ status }) => status === 'captured'),
@@ -281,7 +293,7 @@ export const createOrder = catchAsync(
     if (requestedDate < earliestDate)
       return next(
         new AppError(
-          `Please choose ${toDateOnly(earliestDate)} or a later date`,
+          `Please choose ${formatDate(earliestDate)} or a later date`,
           400,
         ),
       );

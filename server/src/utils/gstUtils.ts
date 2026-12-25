@@ -27,6 +27,25 @@ export const sumGst = (lines: ReturnType<typeof calculateGst>[]) => {
   return { taxableValue, cgstAmount: halfGst, sgstAmount: halfGst };
 };
 
+export const getPartRefundLine = (
+  order: { cgstAmount: Prisma.Decimal | null; totalAmount: Prisma.Decimal },
+  amount: Prisma.Decimal,
+) => {
+  const total = amount.abs();
+  const halfGst = total
+    .mul(order.cgstAmount ?? 0)
+    .div(order.totalAmount)
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+
+  return {
+    description: 'Refunds after delivery or pickup',
+    quantity: 0,
+    taxableValue: total.sub(halfGst.mul(2)),
+    halfGst,
+    total,
+  };
+};
+
 type TaxedOrder = {
   deliveryCharge: Prisma.Decimal;
   deliveryGstRate: Prisma.Decimal | null;
@@ -38,6 +57,8 @@ type TaxedOrder = {
     quantity: number;
     unitPrice: Prisma.Decimal;
     totalPrice: Prisma.Decimal;
+    discountPercent: Prisma.Decimal | null;
+    discountAmount: Prisma.Decimal;
     hsnCode: string | null;
     gstRate: Prisma.Decimal | null;
     taxableValue: Prisma.Decimal | null;
@@ -56,7 +77,9 @@ export const getGstLines = (order: TaxedOrder) => {
     gstRate: item.gstRate ?? zero,
     taxableValue: item.taxableValue ?? zero,
     halfGst: (item.gstAmount ?? zero).div(2),
-    total: item.totalPrice,
+    discountPercent: item.discountPercent,
+    discount: item.discountAmount,
+    total: item.totalPrice.sub(item.discountAmount),
   }));
 
   if (order.deliveryCharge.lte(0)) return lines;
@@ -76,6 +99,8 @@ export const getGstLines = (order: TaxedOrder) => {
       gstRate: deliveryGstRate,
       taxableValue: order.deliveryTaxableValue ?? zero,
       halfGst: (order.deliveryGstAmount ?? zero).div(2),
+      discountPercent: null,
+      discount: zero,
       total: order.deliveryCharge,
     },
   ];
