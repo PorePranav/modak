@@ -9,14 +9,14 @@ import {
 import { discountPercentSchema, phoneSchema } from './common.validations';
 import { customerTypeSchema } from './customer.validations';
 
-const amount = (field: string) =>
+export const amount = (field: string) =>
   z
     .number(`${field} should be a number`)
     .min(0, `${field} cannot be negative`)
     .max(1000000, `${field} is too high`)
     .multipleOf(0.01, `${field} can have at most 2 decimal places`);
 
-const optionalText = (field: string, max: number) =>
+export const optionalText = (field: string, max: number) =>
   z
     .string(`${field} should be text`)
     .trim()
@@ -69,6 +69,7 @@ const orderFields = {
   ),
   customerType: customerTypeSchema.default(CustomerType.RETAIL),
   customerId: z.string('Invalid customer').nullable().default(null),
+  userId: z.string('Invalid website account').nullable().default(null),
   contactName: z
     .string('Customer name is required')
     .trim()
@@ -157,13 +158,16 @@ export const updateStaffOrderSchema = z.discriminatedUnion(
   FULFILMENT_MESSAGE,
 );
 
-export const cancelStaffOrderSchema = z.object({
+export const cancelOrderSchema = z.object({
   reason: z
     .string('Reason is required')
     .trim()
     .min(3, 'Reason should be at least 3 characters')
     .max(200, 'Reason can be at most 200 characters'),
+  refundAmount: amount('Refund').nullable().default(null),
 });
+
+export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
 
 export const addPaymentSchema = z.object({
   ...paymentFields,
@@ -180,10 +184,17 @@ export const addRefundSchema = z.object({
       /^rfnd_[A-Za-z\d]+$/,
       'Enter the Razorpay refund ID. It starts with rfnd_',
     ),
-  reason: cancelStaffOrderSchema.shape.reason,
+  reason: cancelOrderSchema.shape.reason,
   paidOn: addPaymentSchema.shape.paidOn,
 });
 
+export const sendRefundSchema = z.object({
+  amount: paymentFields.amount,
+  reason: cancelOrderSchema.shape.reason,
+  requestId: createExtraFields.requestId,
+});
+
+export type SendRefundInput = z.infer<typeof sendRefundSchema>;
 export type AddRefundInput = z.infer<typeof addRefundSchema>;
 export type CreateStaffOrderInput = z.infer<typeof createStaffOrderSchema>;
 export type UpdateStaffOrderInput = z.infer<typeof updateStaffOrderSchema>;

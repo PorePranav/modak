@@ -2,7 +2,12 @@ import AppError from './AppError';
 import { calculateGst, sumGst } from './gstUtils';
 import { customerTypeLabels, formatAddress, sourceLabels } from './orderUtils';
 import { formatDate, formatMoney } from './pdfUtils';
-import { CustomerType, FulfilmentType } from '../generated/prisma/enums';
+import { findSavedLocation } from './savedAddressUtils';
+import {
+  CustomerType,
+  FulfilmentType,
+  UserRole,
+} from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
 import type {
   CreateStaffOrderInput,
@@ -12,7 +17,11 @@ import type {
 type StaffOrderInput = CreateStaffOrderInput | UpdateStaffOrderInput;
 
 type StoredOrder = Prisma.OrderGetPayload<{
-  include: { orderItems: true; deliveryAddress: true };
+  include: {
+    orderItems: true;
+    deliveryAddress: true;
+    user: { select: { email: true } };
+  };
 }>;
 
 type OrderLine = Pick<
@@ -53,6 +62,26 @@ const getWholesaleCustomer = async (
     );
 
   return customer;
+};
+
+const getWebsiteAccount = async (
+  tx: Prisma.TransactionClient,
+  { customerType, userId }: StaffOrderInput,
+) => {
+  if (customerType === CustomerType.WHOLESALE || !userId) return null;
+
+  const account = await tx.user.findFirst({
+    where: { id: userId, role: UserRole.CUSTOMER },
+    select: { id: true, email: true },
+  });
+
+  if (!account)
+    throw new AppError(
+      'This website account was not found. Please choose it again',
+      400,
+    );
+
+  return account;
 };
 
 const getOrderLines = async (
@@ -100,6 +129,55 @@ const getOrderLines = async (
   });
 };
 
+export const isAddressChanged = (
+  currentAddress: StoredOrder['deliveryAddress'],
+  input: StaffOrderInput,
+) => {
+  if (
+    input.fulfilmentType !== FulfilmentType.DELIVERY ||
+    !currentAddress?.fullAddress ||
+    !currentAddress.area
+  )
+    return false;
+
+  return (
+    currentAddress.fullAddress.trim() !== input.address ||
+    currentAddress.area.trim() !== input.area ||
+    currentAddress.postalCode !== input.postalCode
+  );
+};
+
+const getDeliveryAddress = async (
+  tx: Prisma.TransactionClient,
+  contactPhone: string,
+  input: StaffOrderInput,
+  currentAddress?: StoredOrder['deliveryAddress'],
+) => {
+  if (input.fulfilmentType !== FulfilmentType.DELIVERY) return null;
+
+  const writtenAddress = {
+    fullAddress: input.address,
+    area: input.area,
+    postalCode: input.postalCode,
+  };
+  const isSameAddress =
+    currentAddress?.fullAddress === writtenAddress.fullAddress &&
+    currentAddress.area === writtenAddress.area &&
+    currentAddress.postalCode === writtenAddress.postalCode;
+  const location =
+    isSameAddress && currentAddress.latitude
+      ? currentAddress
+      : await findSavedLocation(tx, contactPhone, writtenAddress);
+
+  return {
+    ...writtenAddress,
+    latitude: location?.latitude ?? null,
+    longitude: location?.longitude ?? null,
+    distanceFromStore: location?.distanceFromStore ?? null,
+    locationConfirmedAt: location?.locationConfirmedAt ?? null,
+  };
+};
+
 const getPercentOf = (amount: Prisma.Decimal, percent: Prisma.Decimal) =>
   amount.mul(percent).div(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
@@ -127,13 +205,17 @@ const shareDiscount = (
 export const getStaffOrderData = async (
   tx: Prisma.TransactionClient,
   input: StaffOrderInput,
-  currentOrder?: Pick<StoredOrder, 'customerId' | 'orderItems'>,
+  currentOrder?: Pick<
+    StoredOrder,
+    'customerId' | 'orderItems' | 'deliveryAddress'
+  >,
 ) => {
   const customer = await getWholesaleCustomer(
     tx,
     input,
     currentOrder?.customerId,
   );
+  const account = await getWebsiteAccount(tx, input);
   const lines = await getOrderLines(
     tx,
     input.items,
@@ -197,14 +279,16 @@ export const getStaffOrderData = async (
     ...orderItems.map(({ gstRate }) => gstRate ?? zero),
   );
   const deliveryGst = calculateGst(deliveryCharge, deliveryGstRate);
+  const contactPhone = customer?.phone ?? input.contactPhone;
 
   return {
     order: {
       source: input.source,
       customerType: input.customerType,
       customerId: customer?.id ?? null,
+      userId: account?.id ?? null,
       contactName: customer?.name ?? input.contactName,
-      contactPhone: customer?.phone ?? input.contactPhone,
+      contactPhone,
       fulfilmentType: input.fulfilmentType,
       requestedDate: new Date(input.requestedDate),
       notes: input.notes,
@@ -219,6 +303,7 @@ export const getStaffOrderData = async (
       ...sumGst([...orderItems, deliveryGst]),
     },
     orderItems,
+    accountEmail: account?.email ?? null,
     changedDiscounts: lines.flatMap((line) =>
       line.usualDiscount &&
       line.discountPercent &&
@@ -226,13 +311,12 @@ export const getStaffOrderData = async (
         ? `${getItemName(line)}: ${line.discountPercent}% discount instead of the usual ${line.usualDiscount}%`
         : [],
     ),
-    deliveryAddress: isDelivery
-      ? {
-          fullAddress: input.address,
-          area: input.area,
-          postalCode: input.postalCode,
-        }
-      : null,
+    deliveryAddress: await getDeliveryAddress(
+      tx,
+      contactPhone,
+      input,
+      currentOrder?.deliveryAddress,
+    ),
   };
 };
 
@@ -302,6 +386,7 @@ export const describeChanges = (
   {
     order,
     orderItems,
+    accountEmail,
     deliveryAddress,
   }: Awaited<ReturnType<typeof getStaffOrderData>>,
 ) => {
@@ -314,6 +399,7 @@ export const describeChanges = (
     ],
     ['Customer', oldOrder.contactName, order.contactName],
     ['Mobile', oldOrder.contactPhone, order.contactPhone],
+    ['Website account', oldOrder.user?.email ?? null, accountEmail],
     [
       'Type',
       fulfilmentLabels[oldOrder.fulfilmentType],
@@ -346,6 +432,13 @@ export const describeChanges = (
     ],
     ['Notes', oldOrder.notes, order.notes],
   ];
+
+  const isLocationAdded =
+    !oldOrder.deliveryAddress?.latitude && deliveryAddress?.latitude;
+  const isLocationRemoved =
+    oldOrder.deliveryAddress?.latitude &&
+    deliveryAddress &&
+    !deliveryAddress.latitude;
 
   const itemChanges = [
     ...oldOrder.orderItems
@@ -390,6 +483,10 @@ export const describeChanges = (
           ([label, oldValue, newValue]) =>
             `${label}: ${oldValue ?? 'none'} to ${newValue ?? 'none'}`,
         ),
+      ...(isLocationAdded ? ['Added the map location of the address'] : []),
+      ...(isLocationRemoved
+        ? ['Removed the map location of the old address']
+        : []),
     ],
   };
 };

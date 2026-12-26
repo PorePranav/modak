@@ -1,13 +1,18 @@
 import type {
   AdminOrder,
+  Customer,
   CustomerDetails,
   CustomerType,
   StaffOrderPayload,
-  StaffOrderSource,
   StaffPayment,
   StaffPaymentMethod,
+  WebsiteAccount,
 } from '../../../types/adminTypes';
-import type { FulfilmentType, Product } from '../../../types/types';
+import type {
+  FulfilmentType,
+  Product,
+  StaffOrderSource,
+} from '../../../types/types';
 import {
   addDays,
   formatDays,
@@ -31,6 +36,7 @@ export type OrderFormValues = {
   customer: CustomerDetails | null;
   contactName: string;
   contactPhone: string;
+  account: WebsiteAccount | null;
   requestedDate: string;
   fulfilmentType: FulfilmentType;
   address: string;
@@ -46,20 +52,25 @@ export type OrderFormValues = {
 
 export type ChangeOrderForm = (newValues: Partial<OrderFormValues>) => void;
 
+export const emptyContact = {
+  customer: null,
+  contactName: '',
+  contactPhone: '',
+  account: null,
+  address: '',
+  area: '',
+  postalCode: '',
+  isChargeTyped: false,
+};
+
 export function getEmptyOrder(): OrderFormValues {
   return {
+    ...emptyContact,
     source: 'WALK_IN',
     customerType: 'RETAIL',
-    customer: null,
-    contactName: '',
-    contactPhone: '',
     requestedDate: getTodayInIndia(),
     fulfilmentType: 'PICKUP',
-    address: '',
-    area: '',
-    postalCode: '',
     deliveryCharge: '',
-    isChargeTyped: false,
     discount: '',
     discountType: 'RUPEES',
     notes: '',
@@ -78,6 +89,7 @@ export function toOrderForm(order: AdminOrder): OrderFormValues {
     customer: order.customer,
     contactName: order.contactName,
     contactPhone: order.contactPhone,
+    account: order.user,
     requestedDate: order.requestedDate.slice(0, 10),
     fulfilmentType: order.fulfilmentType,
     address: deliveryAddress?.fullAddress ?? '',
@@ -100,12 +112,23 @@ export function toOrderForm(order: AdminOrder): OrderFormValues {
   };
 }
 
+export function getLockedAddress({
+  fulfilmentType,
+  address,
+  area,
+  postalCode,
+}: OrderFormValues) {
+  return fulfilmentType === 'DELIVERY' && address && area
+    ? { address, area, postalCode, isChargeTyped: true }
+    : null;
+}
+
 export function setItemDiscounts(items: OrderFormItem[], discount: string) {
   return items.map((item) => ({ ...item, discount }));
 }
 
 export function fillCustomer(
-  customer: CustomerDetails,
+  customer: Customer,
   items: OrderFormItem[],
 ): Partial<OrderFormValues> {
   return {
@@ -117,6 +140,7 @@ export function fillCustomer(
     }),
     contactName: customer.name,
     contactPhone: customer.phone,
+    account: customer.account,
     address: customer.address ?? '',
     area: customer.area ?? '',
     postalCode: customer.postalCode ?? '',
@@ -176,6 +200,7 @@ export function toOrderPayload(values: OrderFormValues): StaffOrderPayload {
     source: values.source,
     customerType: values.customerType,
     customerId: values.customer?.id ?? null,
+    userId: isWholesale ? null : (values.account?.id ?? null),
     contactName: values.contactName,
     contactPhone: values.contactPhone,
     requestedDate: values.requestedDate,

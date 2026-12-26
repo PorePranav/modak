@@ -4,24 +4,30 @@ import ChipGroup from '../../../ui/ChipGroup';
 import { getTodayInIndia } from '../../../utils/dates';
 import DeliveryAddressFields from './DeliveryAddressFields';
 import DeliveryChargeField from './DeliveryChargeField';
-import type { ChangeOrderForm, OrderFormValues } from './orderFormValues';
+import {
+  getLockedAddress,
+  type ChangeOrderForm,
+  type OrderFormValues,
+} from './orderFormValues';
 
 type FulfilmentFieldsProps = {
   values: OrderFormValues;
-  savedDate?: string;
+  savedValues?: OrderFormValues;
   warnings: string[];
   onChange: ChangeOrderForm;
 };
 
 export default function FulfilmentFields({
   values,
-  savedDate,
+  savedValues,
   warnings,
   onChange,
 }: FulfilmentFieldsProps) {
   const { fulfilmentType, requestedDate } = values;
   const isDelivery = fulfilmentType === 'DELIVERY';
   const today = getTodayInIndia();
+  const savedDate = savedValues?.requestedDate;
+  const lockedAddress = savedValues && getLockedAddress(savedValues);
 
   return (
     <section className={`${cardClass} space-y-4 p-5 sm:p-6`}>
@@ -51,7 +57,20 @@ export default function FulfilmentFields({
         {isDelivery && (
           <>
             <DeliveryChargeField values={values} onChange={onChange} />
-            <DeliveryAddressFields values={values} onChange={onChange} />
+            {lockedAddress ? (
+              <div className="sm:col-span-2">
+                <p className={labelClass}>Delivery address</p>
+                <p className="mt-1.5 wrap-break-word">
+                  {lockedAddress.address}, {lockedAddress.area}{' '}
+                  {lockedAddress.postalCode}
+                </p>
+                <p className="text-sm text-muted">
+                  This cannot be changed after the order is added.
+                </p>
+              </div>
+            ) : (
+              <DeliveryAddressFields values={values} onChange={onChange} />
+            )}
           </>
         )}
       </div>

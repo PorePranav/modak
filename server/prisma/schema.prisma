@@ -16,16 +16,17 @@ model User {
   isActive    Boolean   @default(true)
   loggedOutAt DateTime?
 
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
   cart              Cart?
   addresses         Address[]
   payments          Payment[]
   orders            Order[]
-  takenOrders       Order[]      @relation("TakenBy")
-  recordedPayments  Payment[]    @relation("RecordedBy")
-  cancelledPayments Payment[]    @relation("CancelledBy")
+  takenOrders       Order[]        @relation("TakenBy")
+  recordedPayments  Payment[]      @relation("RecordedBy")
+  cancelledPayments Payment[]      @relation("CancelledBy")
   orderEvents       OrderEvent[]
+  riderBookings     RiderBooking[]
 }
 
 model Customer {
@@ -189,20 +190,24 @@ model Order {
   paymentStatus        Boolean        @default(false)
 
   confirmedAt DateTime?
+  packedAt    DateTime?
   leftShopAt  DateTime?
   cancelledAt DateTime?
   refundedAt  DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  user            User?         @relation(fields: [userId], references: [id])
-  takenBy         User?         @relation("TakenBy", fields: [takenById], references: [id])
-  customer        Customer?     @relation(fields: [customerId], references: [id])
+  user            User?            @relation(fields: [userId], references: [id])
+  takenBy         User?            @relation("TakenBy", fields: [takenById], references: [id])
+  customer        Customer?        @relation(fields: [customerId], references: [id])
   deliveryAddress OrderAddress?
   invoice         Invoice?
   orderItems      OrderItem[]
   payments        Payment[]
   events          OrderEvent[]
+  riderBookings   RiderBooking[]
+  manualShipment  ManualShipment?
+  locationRequest LocationRequest?
 
   @@index([userId, createdAt])
   @@index([contactPhone])
@@ -214,17 +219,49 @@ model Order {
 }
 
 model OrderAddress {
-  id                String   @id @default(cuid())
-  orderId           String   @unique
-  fullAddress       String?
-  flatNumber        String?
-  buildingName      String?
-  roadName          String?
-  area              String
-  postalCode        String?
-  latitude          Decimal? @db.Decimal(10, 7)
-  longitude         Decimal? @db.Decimal(10, 7)
-  distanceFromStore Decimal? @db.Decimal(6, 2)
+  id                  String    @id @default(cuid())
+  orderId             String    @unique
+  fullAddress         String?
+  flatNumber          String?
+  buildingName        String?
+  roadName            String?
+  area                String
+  postalCode          String?
+  latitude            Decimal?  @db.Decimal(10, 7)
+  longitude           Decimal?  @db.Decimal(10, 7)
+  distanceFromStore   Decimal?  @db.Decimal(6, 2)
+  locationConfirmedAt DateTime?
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model CustomerAddress {
+  id                  String    @id @default(cuid())
+  phone               String
+  fullAddress         String
+  area                String
+  postalCode          String    @default("")
+  latitude            Decimal?  @db.Decimal(10, 7)
+  longitude           Decimal?  @db.Decimal(10, 7)
+  distanceFromStore   Decimal?  @db.Decimal(6, 2)
+  locationConfirmedAt DateTime?
+  linkCode            String?   @unique
+  linkExpiresAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([phone, fullAddress, area, postalCode])
+}
+
+model LocationRequest {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  code      String   @unique
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
@@ -242,6 +279,9 @@ model Payment {
   recordedById      String?
   cancelledById     String?
   cancelledAt       DateTime?
+  refundStatus      RefundStatus?
+  refundReference   String?
+  refundError       String?
 
   createdAt DateTime @default(now())
 
@@ -252,21 +292,56 @@ model Payment {
 
   @@index([userId])
   @@index([orderId])
+  @@index([refundStatus])
 }
 
 model OrderEvent {
   id      String         @id @default(cuid())
   orderId String
-  userId  String
+  userId  String?
   type    OrderEventType
   changes String[]
 
   createdAt DateTime @default(now())
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id])
+  user  User? @relation(fields: [userId], references: [id])
 
   @@index([orderId, createdAt])
+}
+
+model RiderBooking {
+  id             String             @id @default(cuid())
+  orderId        String
+  bookedById     String
+  partnerOrderId String?            @unique
+  status         RiderBookingStatus @default(UNCONFIRMED)
+  price          Decimal            @db.Decimal(10, 2)
+  riderName      String?
+  riderPhone     String?
+  trackingUrl    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order    Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  bookedBy User  @relation(fields: [bookedById], references: [id])
+
+  @@index([orderId, createdAt])
+}
+
+model ManualShipment {
+  id          String   @id @default(cuid())
+  orderId     String   @unique
+  partnerName String
+  reference   String?
+  trackingUrl String?
+  cost        Decimal? @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
 model Invoice {
@@ -401,6 +476,12 @@ enum PaymentStatus {
   CANCELLED
 }
 
+enum RefundStatus {
+  DUE
+  PENDING
+  PROCESSED
+}
+
 enum PaymentMethod {
   RAZORPAY
   CASH
@@ -421,5 +502,24 @@ enum OrderEventType {
   STATUS_CHANGED
   PAYMENT_ADDED
   PAYMENT_CANCELLED
+  CANCELLED
+  REFUND_SENT
+  REFUND_FAILED
+  RIDER_BOOKED
+  RIDER_CANCELLED
+  SHIPMENT_ADDED
+  SHIPMENT_EDITED
+  SHIPMENT_REMOVED
+  LOCATION_CONFIRMED
+  LOCATION_REMOVED
+}
+
+enum RiderBookingStatus {
+  UNCONFIRMED
+  SEARCHING
+  ASSIGNED
+  PICKED_UP
+  DELIVERED
+  FAILED
   CANCELLED
 }

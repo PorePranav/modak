@@ -47,7 +47,10 @@ function Open({ children, opens: opensWindowName }: OpenProps) {
   }
   const { open } = context;
   return cloneElement(children, {
-    onClick: () => open(opensWindowName),
+    onClick: () => {
+      children.props.onClick?.();
+      open(opensWindowName);
+    },
   });
 }
 

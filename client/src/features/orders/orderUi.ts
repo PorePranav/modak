@@ -1,4 +1,10 @@
-import type { FulfilmentType, OrderItem, OrderStatus } from '../../types/types';
+import type {
+  FulfilmentType,
+  Order,
+  OrderItem,
+  OrderSource,
+  OrderStatus,
+} from '../../types/types';
 
 export const statusLabels: Record<OrderStatus, string> = {
   PENDING: 'Payment pending',
@@ -16,6 +22,27 @@ export const statusSteps: Record<FulfilmentType, OrderStatus[]> = {
   PICKUP: ['CONFIRMED', 'READY_FOR_PICKUP', 'PICKED_UP'],
   DELIVERY: ['CONFIRMED', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED'],
 };
+
+export const placedLabels: Record<OrderSource, string> = {
+  WEBSITE: 'Placed',
+  PHONE: 'Placed by phone',
+  WHATSAPP: 'Placed on WhatsApp',
+  WALK_IN: 'Placed at the shop',
+};
+
+export function getAmountToPay({
+  status,
+  balanceDue,
+}: Pick<Order, 'status' | 'balanceDue'>) {
+  return status === 'CANCELLED' ? 0 : Math.max(0, Number(balanceDue));
+}
+
+export function hasPaymentCard({
+  source,
+  paymentStatus,
+}: Pick<Order, 'source' | 'paymentStatus'>) {
+  return source !== 'WEBSITE' || paymentStatus;
+}
 
 export function orderNumber(orderId: string) {
   return `#${orderId.slice(-8).toUpperCase()}`;

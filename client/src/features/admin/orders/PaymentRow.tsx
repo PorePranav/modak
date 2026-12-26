@@ -16,9 +16,12 @@ type PaymentRowProps = {
   canRemove: boolean;
 };
 
-function getTitle({ status, amount }: AdminPayment) {
-  if (status === 'FAILED') return 'Failed attempt';
+function getTitle({ status, amount, refundStatus }: AdminPayment) {
+  if (status === 'FAILED')
+    return Number(amount) < 0 ? 'Refund not sent' : 'Failed attempt';
   if (status === 'CANCELLED') return 'Removed';
+  if (refundStatus === 'DUE' && Number(amount) < 0) return 'Refund waiting';
+  if (refundStatus === 'PENDING' && Number(amount) < 0) return 'Refund started';
   return Number(amount) < 0 ? 'Returned' : 'Paid';
 }
 
@@ -28,8 +31,18 @@ export default function PaymentRow({
   canRemove,
 }: PaymentRowProps) {
   const { removePayment, isRemoving } = useRemovePayment();
-  const { id, method, amount, paymentTime, reference, recordedBy } = payment;
+  const {
+    id,
+    method,
+    amount,
+    paymentTime,
+    reference,
+    recordedBy,
+    refundStatus,
+    refundReference,
+  } = payment;
   const isRazorpay = method === 'RAZORPAY';
+  const isReturn = Number(amount) < 0;
   const formattedAmount = formatAmount(Math.abs(Number(amount)));
 
   return (
@@ -56,10 +69,22 @@ export default function PaymentRow({
       )}
       {(payment.razorpayPaymentId ?? reference) && (
         <p className="text-sm break-all text-muted">
-          {isRazorpay ? 'Razorpay' : 'Transaction'} ID:{' '}
+          {isRazorpay ? (isReturn ? 'Refund' : 'Razorpay') : 'Transaction'} ID:{' '}
           {payment.razorpayPaymentId ?? reference}
         </p>
       )}
+      {isReturn && payment.status === 'FAILED' && payment.refundError && (
+        <p className="text-sm wrap-break-word">{payment.refundError}</p>
+      )}
+      {!isReturn &&
+        (refundStatus === 'PENDING' || refundStatus === 'PROCESSED') && (
+          <p className="mt-1 text-sm font-bold break-all">
+            {refundStatus === 'PENDING' ? 'Refund started' : 'Refunded'}
+            <span className="block font-normal text-muted">
+              Refund ID: {refundReference}
+            </span>
+          </p>
+        )}
       {canRemove && payment.status === 'SUCCESS' && !isRazorpay && (
         <Modal>
           <Modal.Open opens="remove">

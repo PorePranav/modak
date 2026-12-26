@@ -34,7 +34,9 @@ export const listOrdersAdminQuerySchema = listOrdersQuerySchema.extend({
     .enum({ ...OrderSource, STAFF: 'STAFF' }, 'Invalid order source')
     .optional(),
   customerType: customerTypeSchema.optional(),
-  payment: z.enum(['DUE'], 'Payment filter must be DUE').optional(),
+  payment: z
+    .enum(['DUE', 'RETURN'], 'Payment filter must be DUE or RETURN')
+    .optional(),
   search: z
     .string('Invalid search')
     .trim()

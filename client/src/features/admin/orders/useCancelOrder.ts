@@ -6,6 +6,7 @@ import type {
   AdminOrderDetails,
   CancelOrderPayload,
 } from '../../../types/adminTypes';
+import { showRefundResult } from './adminOrderUi';
 
 export function useCancelOrder() {
   const queryClient = useQueryClient();
@@ -16,8 +17,8 @@ export function useCancelOrder() {
     CancelOrderPayload
   >({
     mutationFn: cancelOrderApi,
-    onSuccess: () => {
-      toast.success('Order cancelled');
+    onSuccess: (order, { refundAmount }) => {
+      showRefundResult(order, refundAmount !== 0);
       queryClient.invalidateQueries({ queryKey: ['admin'] });
     },
     onError: (error) => {

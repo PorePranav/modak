@@ -4,6 +4,7 @@ const pages = {
   Addresses: () => import('./Addresses'),
   Cart: () => import('./Cart'),
   Checkout: () => import('./Checkout'),
+  ConfirmLocation: () => import('./ConfirmLocation'),
   Delivery: () => import('./Delivery'),
   Login: () => import('../features/authentication/Login'),
   NotFound: () => import('./NotFound'),

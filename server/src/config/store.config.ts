@@ -6,7 +6,20 @@ export const STORE_LOCATION = {
   longitude: 73.8312695,
 } as const;
 
+export const STORE_ADDRESS =
+  'Shed No. 1, Sharada Industrial Estate, Nityanand Hall Lane, Sinhgad Road, Vitthalwadi, Hingne Khurd, Pune 411051';
+export const STORE_PHONE = '9881763116';
+
+export const BORZO_TEST_API_URL =
+  'https://robotapitest-in.borzodelivery.com/api/business/1.8';
+export const BORZO_TIMEOUT_MS = 15000;
+export const BORZO_MOTORBIKE_ID = 8;
+export const RIDER_WEIGHT_LIMITS_KG = [5, 10, 15, 20] as const;
+
 export const ROUTING_TIMEOUT_MS = 5000;
+export const MAP_LOOKUP_TIMEOUT_MS = 5000;
+
+export const LOCATION_LINK_EXPIRY_DAYS = 7;
 
 export const DASHBOARD_DAYS_AHEAD = 14;
 export const MAX_REPORT_DAYS = 366;

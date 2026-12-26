@@ -1,6 +1,7 @@
 import z from 'zod';
 
 import { phoneSchema } from './common.validations';
+import { addressFields } from './staffOrder.validations';
 
 export const createAddressSchema = z.object({
   fullName: z
@@ -43,3 +44,17 @@ export const createAddressSchema = z.object({
 export const updateAddressSchema = createAddressSchema.partial();
 
 export const savedAddressesQuerySchema = z.object({ phone: phoneSchema });
+
+const replacedFields = {
+  address: z.string('Invalid address'),
+  area: z.string('Invalid area'),
+  postalCode: z.string('Invalid PIN code'),
+};
+
+export const customerAddressSchema = z.object({
+  phone: phoneSchema,
+  ...addressFields,
+  replaced: z.object(replacedFields).nullable().default(null),
+});
+
+export type CustomerAddressInput = z.infer<typeof customerAddressSchema>;

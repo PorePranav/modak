@@ -16,7 +16,7 @@ export default function StatusTracker({ order }: StatusTrackerProps) {
 
   return (
     <ol
-      className={`${cardClass} mb-4 grid auto-cols-fr grid-flow-col px-3 py-6`}
+      className={`${cardClass} mb-4 grid auto-cols-fr grid-flow-col px-2 py-6 sm:px-3`}
     >
       {steps.map((step, i) => {
         const isDone = i <= currentStep;
@@ -38,13 +38,17 @@ export default function StatusTracker({ order }: StatusTrackerProps) {
             <span
               className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full ${
                 isDone ? 'bg-primary text-on-primary' : 'bg-border'
-              }`}
+              } ${i === currentStep ? 'ring-4 ring-accent/50' : ''}`}
             >
               {isDone && <HiCheck className="h-5 w-5" aria-hidden="true" />}
             </span>
             <span
               className={`mt-2 px-1 text-sm ${
-                i === currentStep ? 'font-extrabold' : 'text-muted'
+                i === currentStep
+                  ? 'font-extrabold text-primary'
+                  : isDone
+                    ? 'font-semibold'
+                    : 'text-muted'
               }`}
             >
               {statusLabels[step]}

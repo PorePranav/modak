@@ -3,7 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { secondaryButton } from '../../../styles/classes';
 import type { AdminOrderDetails } from '../../../types/adminTypes';
-import { toOrderForm, toOrderPayload } from './orderFormValues';
+import {
+  getLockedAddress,
+  toOrderForm,
+  toOrderPayload,
+} from './orderFormValues';
 import OrderForm from './OrderForm';
 import { useEditStaffOrder } from './useEditStaffOrder';
 import { useFilledCharge } from './useStandardCharge';
@@ -18,6 +22,7 @@ export default function EditOrderForm({ order }: EditOrderFormProps) {
   const [savedValues] = useState(() => toOrderForm(order));
   const [formValues, setFormValues] = useState(savedValues);
   const values = useFilledCharge(formValues);
+  const lockedAddress = getLockedAddress(savedValues);
   const [updatedAt] = useState(order.updatedAt);
   const orderPath = `/admin/orders/${order.id}`;
 
@@ -39,7 +44,11 @@ export default function EditOrderForm({ order }: EditOrderFormProps) {
       values={values}
       savedValues={savedValues}
       onChange={(newValues) =>
-        setFormValues((current) => ({ ...current, ...newValues }))
+        setFormValues((current) => ({
+          ...current,
+          ...newValues,
+          ...lockedAddress,
+        }))
       }
       onSubmit={handleSubmit}
       isSaving={isEditing}

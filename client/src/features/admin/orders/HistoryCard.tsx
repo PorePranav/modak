@@ -18,7 +18,11 @@ export default function HistoryCard({ events }: HistoryCardProps) {
           <li key={id} className="py-3 last:pb-0">
             <p className="font-bold">{eventLabels[type]}</p>
             <p className="text-sm text-muted">
-              {user.name}, {formatDateTime(createdAt)}
+              {user?.name ??
+                (['REFUND_SENT', 'REFUND_FAILED', 'CANCELLED'].includes(type)
+                  ? 'Razorpay'
+                  : 'Customer')}
+              , {formatDateTime(createdAt)}
             </p>
             {changes.length > 0 && (
               <ul className="mt-1 text-sm">

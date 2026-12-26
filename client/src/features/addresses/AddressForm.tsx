@@ -8,6 +8,7 @@ import {
 import toast from 'react-hot-toast';
 import { HiOutlineMapPin } from 'react-icons/hi2';
 
+import { useCurrentLocation } from '../../hooks/useCurrentLocation';
 import {
   inputClass,
   labelClass,
@@ -101,7 +102,7 @@ export default function AddressForm({
         }
       : null,
   );
-  const [isLocating, setIsLocating] = useState(false);
+  const { locate, isLocating } = useCurrentLocation(setLocation);
 
   const isTooFar =
     location !== null &&
@@ -112,29 +113,6 @@ export default function AddressForm({
     const { id, value } = e.target;
 
     setFormData((prev) => ({ ...prev, [id]: value }));
-  }
-
-  function handleLocate() {
-    if (!navigator.geolocation) {
-      toast.error('Your browser cannot share your location. Tap the map');
-      return;
-    }
-
-    setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocation({
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-        });
-        setIsLocating(false);
-      },
-      () => {
-        toast.error('We could not get your location. Tap the map instead');
-        setIsLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
   }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -175,7 +153,7 @@ export default function AddressForm({
           <p className={labelClass}>Tap the map to mark your building</p>
           <button
             type="button"
-            onClick={handleLocate}
+            onClick={locate}
             disabled={isLocating}
             className="inline-flex items-center gap-1.5 text-sm font-bold text-primary underline-offset-4 hover:underline disabled:opacity-60"
           >

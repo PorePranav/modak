@@ -10,6 +10,7 @@ import OrderTools from '../../features/admin/orders/OrderTools';
 import PaymentsCard from '../../features/admin/orders/PaymentsCard';
 import StatusActions from '../../features/admin/orders/StatusActions';
 import { useAdminOrder } from '../../features/admin/orders/useAdminOrder';
+import RiderCard from '../../features/admin/rider/RiderCard';
 import OrderItemsCard from '../../features/orders/OrderItemsCard';
 import { orderNumber } from '../../features/orders/orderUi';
 import StatusBadge from '../../features/orders/StatusBadge';
@@ -53,6 +54,7 @@ export default function AdminOrderDetails() {
       <div className="grid gap-4 xl:grid-cols-2">
         <CustomerCard order={order} />
         <OrderItemsCard order={order} />
+        <RiderCard order={order} />
         <PaymentsCard order={order} />
         <InvoiceCard order={order} />
         <HistoryCard events={order.events} />

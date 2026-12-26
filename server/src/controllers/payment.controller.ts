@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 import {
   PENDING_ORDER_BATCH_SIZE,
@@ -10,6 +10,12 @@ import catchAsync from '../utils/catchAsync';
 import { calculateGst, sumGst } from '../utils/gstUtils';
 import { issueInvoice } from '../utils/invoiceUtils';
 import { isUniqueConstraintError } from '../utils/prismaErrors';
+import {
+  isValidRazorpaySignature,
+  isValidSignature,
+} from '../utils/razorpaySignature';
+import { syncRecentRefunds } from '../utils/dashboardRefundUtils';
+import { syncPendingRefunds } from '../utils/refundUtils';
 import {
   checkOrderNotice,
   checkStoreAcceptsOrder,
@@ -31,33 +37,6 @@ import type {
   CreateOrderInput,
   VerifyPaymentInput,
 } from '../validators/payment.validations';
-
-const isValidSignature = (
-  payload: string | Buffer,
-  signature: string,
-  secret?: string,
-): boolean => {
-  if (!secret) return false;
-
-  const expected = createHmac('sha256', secret).update(payload).digest();
-  const received = Buffer.from(signature, 'hex');
-
-  return (
-    received.length === expected.length && timingSafeEqual(received, expected)
-  );
-};
-
-const isValidRazorpaySignature = (req: Request): boolean => {
-  const signature = req.headers['x-razorpay-signature'];
-
-  if (!req.rawBody || typeof signature !== 'string') return false;
-
-  return isValidSignature(
-    req.rawBody,
-    signature,
-    process.env.RAZORPAY_WEBHOOK_SECRET,
-  );
-};
 
 const fetchRazorpayPayment = async (
   razorpayPaymentId: string,
@@ -124,6 +103,7 @@ const recordCapturedPayment = async (
         amountPaid: order.totalAmount,
         checkoutKey: null,
         confirmedAt,
+        cancelledAt: null,
         refundedAt: null,
       },
     });
@@ -592,6 +572,14 @@ export const expirePendingOrders = catchAsync(
         console.error(`Could not settle pending order ${order.id}`, err);
         counts.skipped += 1;
       }
+    }
+
+    await syncPendingRefunds(PENDING_ORDER_BATCH_SIZE);
+
+    try {
+      await syncRecentRefunds();
+    } catch (err) {
+      console.error('Could not check the recent Razorpay refunds', err);
     }
 
     res.status(200).json({

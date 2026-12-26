@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import AdminPage from '../../features/admin/AdminPage';
 import AdminSkeleton from '../../features/admin/AdminSkeleton';
+import CustomerAddresses from '../../features/admin/customers/CustomerAddresses';
 import CustomerForm from '../../features/admin/customers/CustomerForm';
 import CustomerOrders from '../../features/admin/customers/CustomerOrders';
 import {
@@ -41,6 +42,7 @@ export default function CustomerDetails() {
 
   const { name, phone, type, orderCount, lastOrderAt, oldestDueDate } =
     customer;
+  const isOffline = customer.account === null;
 
   return (
     <AdminPage
@@ -83,9 +85,18 @@ export default function CustomerDetails() {
         />
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <CustomerOrders key={phone} phone={phone} />
+        <div className="min-w-0 space-y-4">
+          {isOffline && <CustomerAddresses key={phone} customer={customer} />}
+          <CustomerOrders key={`orders-${phone}`} phone={phone} />
+        </div>
         <CustomerForm
-          key={customer.id}
+          key={[
+            customer.id,
+            customer.address,
+            customer.area,
+            customer.postalCode,
+          ].join('|')}
+          hasAddressList={isOffline}
           initialValues={toCustomerForm(customer)}
           isSaving={isUpdating}
           onSubmit={(values) =>

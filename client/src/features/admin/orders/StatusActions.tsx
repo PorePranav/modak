@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 
-import { primaryButton, secondaryButton } from '../../../styles/classes';
+import { primaryButton } from '../../../styles/classes';
 import type { AdminOrderDetails } from '../../../types/adminTypes';
 import Modal from '../../../ui/Modal';
 import { statusActions } from './adminOrderUi';
@@ -22,12 +22,7 @@ export default function StatusActions({ order }: StatusActionsProps) {
         {order.nextStatuses.map((status) => (
           <Fragment key={status}>
             <Modal.Open opens={status}>
-              <button
-                type="button"
-                className={
-                  status === 'REFUNDED' ? secondaryButton : primaryButton
-                }
-              >
+              <button type="button" className={primaryButton}>
                 {statusActions[status]}
               </button>
             </Modal.Open>

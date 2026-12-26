@@ -91,6 +91,22 @@ export const addressLimiter = createSharedLimiter({
   keyGenerator: getUserKey,
 });
 
+export const locationIpLimiter = createSharedLimiter({
+  name: 'locationIp',
+  minutes: 15,
+  limit: 60,
+  message: 'Too many tries. Please try again in 15 minutes',
+  keyGenerator: getIpKey,
+});
+
+export const locationLimiter = createSharedLimiter({
+  name: 'location',
+  minutes: 60,
+  limit: 10,
+  message: 'Too many changes. Please try again later or call the shop',
+  keyGenerator: (req) => String(req.params.code),
+});
+
 export const createOrderLimiter = createSharedLimiter({
   name: 'createOrder',
   minutes: 15,

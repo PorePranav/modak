@@ -4,12 +4,13 @@ import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
 import { issueInvoice, updateInvoiceBuyer } from '../utils/invoiceUtils';
 import {
+  ACTIVE_RIDER_MESSAGE,
   addOrderEvent,
   adminOrderDetailsInclude,
-  canCancelOrder,
   canEditOrder,
   formatAdminOrder,
   getBalanceDue,
+  hasActiveRider,
   isClosedOrder,
   isStaffOrder,
   lockOrder,
@@ -21,10 +22,12 @@ import { isUniqueConstraintError } from '../utils/prismaErrors';
 import {
   describeChanges,
   getStaffOrderData,
+  isAddressChanged,
   saveCustomer,
 } from '../utils/staffOrderUtils';
 import { getTodayInIndia, toDateOnly } from '../utils/utilFunctions';
 import {
+  FulfilmentType,
   OrderEventType,
   OrderStatus,
   PaymentStatus,
@@ -156,11 +159,20 @@ export const updateStaffOrder = catchAsync(
     await prisma.$transaction(async (tx) => {
       const oldOrder = await lockStaffOrder(tx, orderId);
 
-      if (!canEditOrder(oldOrder))
+      if (isClosedOrder(oldOrder))
         throw new AppError(
-          'This order can no longer be edited because it has left the shop or was cancelled',
+          'This order can no longer be edited because it is completed or cancelled',
           400,
         );
+
+      if (!canEditOrder(oldOrder, req.user!.role))
+        throw new AppError(
+          'This order has left the shop. Only an admin can edit it now',
+          403,
+        );
+
+      if (hasActiveRider(oldOrder))
+        throw new AppError(ACTIVE_RIDER_MESSAGE, 400);
 
       if (oldOrder.updatedAt.toISOString() !== input.updatedAt)
         throw new AppError(
@@ -171,6 +183,12 @@ export const updateStaffOrder = catchAsync(
       if (oldOrder.invoice && input.customerType !== oldOrder.customerType)
         throw new AppError(
           'This order already has an invoice, so it cannot change between retail and wholesale. Cancel it and add a new order',
+          400,
+        );
+
+      if (isAddressChanged(oldOrder.deliveryAddress, input))
+        throw new AppError(
+          'The delivery address cannot be changed after the order is added. Cancel this order and add a new one',
           400,
         );
 
@@ -186,18 +204,29 @@ export const updateStaffOrder = catchAsync(
       if (changes.length === 0) return;
 
       const { order, orderItems, deliveryAddress } = newOrder;
+      const isShipmentRemoved =
+        oldOrder.manualShipment &&
+        order.fulfilmentType === FulfilmentType.PICKUP;
       const mustPackAgain =
         oldOrder.status !== OrderStatus.CONFIRMED &&
-        (itemChanges.length > 0 ||
-          order.fulfilmentType !== oldOrder.fulfilmentType);
+        (order.fulfilmentType !== oldOrder.fulfilmentType ||
+          (itemChanges.length > 0 &&
+            oldOrder.status !== OrderStatus.OUT_FOR_DELIVERY));
 
       await tx.orderItem.deleteMany({ where: { orderId } });
       await tx.orderAddress.deleteMany({ where: { orderId } });
+
+      if (order.fulfilmentType === FulfilmentType.PICKUP)
+        await tx.manualShipment.deleteMany({ where: { orderId } });
+
       await tx.order.update({
         where: { id: orderId },
         data: {
           ...order,
-          ...(mustPackAgain && { status: OrderStatus.CONFIRMED }),
+          ...(mustPackAgain && {
+            status: OrderStatus.CONFIRMED,
+            packedAt: oldOrder.packedAt ?? new Date(),
+          }),
           orderItems: { create: orderItems },
           ...(deliveryAddress && {
             deliveryAddress: { create: deliveryAddress },
@@ -212,58 +241,13 @@ export const updateStaffOrder = catchAsync(
         orderId,
         userId: req.user!.id,
         type: OrderEventType.EDITED,
-        changes: mustPackAgain
-          ? [...changes, 'Moved back to Confirmed so it is packed again']
-          : changes,
-      });
-    });
-
-    await sendOrder(req, res, { id: orderId });
-  },
-);
-
-export const cancelStaffOrder = catchAsync(
-  async (
-    req: Request<{ orderId: string }>,
-    res: Response,
-    next: NextFunction,
-  ) => {
-    const { orderId } = req.params;
-    const { reason } = req.body as { reason: string };
-
-    await prisma.$transaction(async (tx) => {
-      const order = await lockStaffOrder(tx, orderId);
-
-      if (order.status === OrderStatus.CANCELLED)
-        throw new AppError('This order is already cancelled', 400);
-
-      if (isClosedOrder(order))
-        throw new AppError(
-          'This order is already completed, so it cannot be cancelled',
-          400,
-        );
-
-      if (!canCancelOrder(order, req.user!.role))
-        throw new AppError(
-          'This order has left the shop. Only an admin can cancel it now',
-          403,
-        );
-
-      const cancelledAt = new Date();
-
-      await tx.order.update({
-        where: { id: orderId },
-        data: { status: OrderStatus.CANCELLED, cancelledAt },
-      });
-      await tx.invoice.updateMany({
-        where: { orderId },
-        data: { cancelledAt },
-      });
-      await addOrderEvent(tx, {
-        orderId,
-        userId: req.user!.id,
-        type: OrderEventType.CANCELLED,
-        changes: [`Reason: ${reason}`],
+        changes: [
+          ...changes,
+          ...(isShipmentRemoved ? ['Removed the shipment details'] : []),
+          ...(mustPackAgain
+            ? ['Moved back to Confirmed so it is packed again']
+            : []),
+        ],
       });
     });
 

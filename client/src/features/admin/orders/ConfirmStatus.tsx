@@ -31,12 +31,6 @@ export default function ConfirmStatus({
         <h2 className="text-2xl font-extrabold tracking-tight">
           Change to "{statusLabels[status]}"?
         </h2>
-        {status === 'REFUNDED' && (
-          <p>
-            This only records the refund. Send the money back from the Razorpay
-            dashboard first.
-          </p>
-        )}
         {isStaff && balanceDue > 0 && (isLeaving || isCompleting) && (
           <p className="font-bold text-danger">
             {formatAmount(balanceDue)} is still due on this order.
@@ -52,11 +46,11 @@ export default function ConfirmStatus({
         ) : (
           isStaff &&
           isLeaving && (
-            <p>
-              After this, the order and its invoice cannot be edited and only an
-              admin can cancel the order.
-            </p>
+            <p>After this, only an admin can edit the order and its invoice.</p>
           )
+        )}
+        {order.status === 'CONFIRMED' && !isCompleting && (
+          <p>After this, only an admin can cancel the order.</p>
         )}
         <p className="text-muted">
           {!isStaff && 'The customer sees the new status. '}

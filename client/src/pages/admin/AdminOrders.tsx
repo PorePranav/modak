@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import AdminPage from '../../features/admin/AdminPage';
 import AdminSkeleton from '../../features/admin/AdminSkeleton';
 import AdminOrderRow from '../../features/admin/orders/AdminOrderRow';
+import MoneyToReturnLink from '../../features/admin/orders/MoneyToReturnLink';
 import OrderFilters, {
   type OrderFilterValues,
 } from '../../features/admin/orders/OrderFilters';
@@ -86,6 +87,8 @@ export default function AdminOrders() {
         onSearch={(search) => applyFilters({ search }, 1, true)}
         onClear={() => setSearchParams({})}
       />
+
+      {filters.payment !== 'RETURN' && <MoneyToReturnLink />}
 
       {isPending ? (
         <AdminSkeleton />

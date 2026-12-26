@@ -6,11 +6,13 @@ import { UserRole } from '../generated/prisma/enums';
 import {
   getAddressByIdAdmin,
   getSavedAddressesAdmin,
+  saveCustomerAddressAdmin,
   getUserAddressesAdmin,
 } from '../controllers/admin.controller';
 import {
   createCustomer,
   getCustomerById,
+  getCustomerMatches,
   getCustomers,
   updateCustomer,
 } from '../controllers/customer.controller';
@@ -24,11 +26,30 @@ import {
   issueMissingInvoices,
 } from '../controllers/invoice.controller';
 import {
+  createAddressLocationLink,
+  createLocationLink,
+  saveLocationAdmin,
+} from '../controllers/location.controller';
+import {
   addRefund,
   getAllOrdersAdmin,
   getOrderByIdAdmin,
   updateOrderStatusAdmin,
 } from '../controllers/order.controller';
+import {
+  cancelOrder,
+  retryRefund,
+  sendRefund,
+} from '../controllers/refund.controller';
+import {
+  bookRider,
+  cancelRider,
+  getRiderQuote,
+} from '../controllers/rider.controller';
+import {
+  removeShipment,
+  saveShipment,
+} from '../controllers/shipment.controller';
 import {
   getDashboard,
   getPrepList,
@@ -48,7 +69,6 @@ import {
 import {
   addPayment,
   cancelPayment,
-  cancelStaffOrder,
   createStaffOrder,
   updateStaffOrder,
 } from '../controllers/staffOrder.controller';
@@ -63,7 +83,11 @@ import {
   createCustomerSchema,
   updateCustomerSchema,
 } from '../validators/customer.validations';
+import { customerAddressSchema } from '../validators/address.validations';
+import { pastedLocationSchema } from '../validators/location.validations';
 import { updateOrderStatusSchema } from '../validators/order.validations';
+import { bookRiderSchema } from '../validators/rider.validations';
+import { saveShipmentSchema } from '../validators/shipment.validations';
 import {
   createOperatorSchema,
   updateOperatorSchema,
@@ -71,8 +95,9 @@ import {
 import {
   addPaymentSchema,
   addRefundSchema,
-  cancelStaffOrderSchema,
+  cancelOrderSchema,
   createStaffOrderSchema,
+  sendRefundSchema,
   updateStaffOrderSchema,
 } from '../validators/staffOrder.validations';
 import {
@@ -99,7 +124,18 @@ router
   .route('/customers/:customerId')
   .get(getCustomerById)
   .patch(validateRequest({ body: updateCustomerSchema }), updateCustomer);
-router.get('/savedAddresses', getSavedAddressesAdmin);
+router
+  .route('/savedAddresses')
+  .get(getSavedAddressesAdmin)
+  .post(
+    validateRequest({ body: customerAddressSchema }),
+    saveCustomerAddressAdmin,
+  );
+router.post(
+  '/savedAddresses/:addressId/location/link',
+  createAddressLocationLink,
+);
+router.get('/customerMatches', getCustomerMatches);
 
 router
   .route('/orders')
@@ -117,15 +153,31 @@ router.patch(
 );
 router.post(
   '/orders/:orderId/cancel',
-  validateRequest({ body: cancelStaffOrderSchema }),
-  cancelStaffOrder,
+  validateRequest({ body: cancelOrderSchema }),
+  cancelOrder,
 );
+router.post('/orders/:orderId/refund/retry', retryRefund);
 router.post(
   '/orders/:orderId/payments',
   validateRequest({ body: addPaymentSchema }),
   addPayment,
 );
 router.delete('/orders/:orderId/payments/:paymentId', cancelPayment);
+router.post(
+  '/orders/:orderId/rider',
+  validateRequest({ body: bookRiderSchema }),
+  bookRider,
+);
+router.get('/orders/:orderId/rider/quote', getRiderQuote);
+router.post('/orders/:orderId/rider/cancel', cancelRider);
+router
+  .route('/orders/:orderId/shipment')
+  .put(validateRequest({ body: saveShipmentSchema }), saveShipment)
+  .delete(removeShipment);
+router
+  .route('/orders/:orderId/location')
+  .put(validateRequest({ body: pastedLocationSchema }), saveLocationAdmin);
+router.post('/orders/:orderId/location/link', createLocationLink);
 
 router.use(restrictTo(UserRole.ADMIN));
 
@@ -133,6 +185,11 @@ router.post(
   '/orders/:orderId/refunds',
   validateRequest({ body: addRefundSchema }),
   addRefund,
+);
+router.post(
+  '/orders/:orderId/refunds/send',
+  validateRequest({ body: sendRefundSchema }),
+  sendRefund,
 );
 
 router.get('/dashboard', getDashboard);

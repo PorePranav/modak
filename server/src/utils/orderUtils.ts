@@ -1,3 +1,4 @@
+import { isBorzoEnabled } from '../config/env.config';
 import {
   CustomerType,
   FulfilmentType,
@@ -6,6 +7,8 @@ import {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  RefundStatus,
+  RiderBookingStatus,
   UserRole,
 } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
@@ -52,6 +55,16 @@ export const openOrderWhere = {
   status: { in: OPEN_STATUSES },
 } satisfies Prisma.OrderWhereInput;
 
+export const placedOrderWhere = {
+  OR: [
+    { status: { notIn: [OrderStatus.PENDING, OrderStatus.CANCELLED] } },
+    {
+      status: OrderStatus.CANCELLED,
+      OR: [{ confirmedAt: { not: null } }, { cancelledAt: { not: null } }],
+    },
+  ],
+} satisfies Prisma.OrderWhereInput;
+
 export const staffOrderWhere = {
   source: { not: OrderSource.WEBSITE },
 } satisfies Prisma.OrderWhereInput;
@@ -61,6 +74,13 @@ export const dueOrderWhere = {
   ...activeOrderWhere,
   paymentStatus: false,
 } satisfies Prisma.OrderWhereInput;
+
+export const ACTIVE_RIDER_STATUSES: RiderBookingStatus[] = [
+  RiderBookingStatus.UNCONFIRMED,
+  RiderBookingStatus.SEARCHING,
+  RiderBookingStatus.ASSIGNED,
+  RiderBookingStatus.PICKED_UP,
+];
 
 export const orderDetailsInclude = {
   deliveryAddress: true,
@@ -74,6 +94,25 @@ export const orderDetailsInclude = {
   },
 } satisfies Prisma.OrderInclude;
 
+export const customerOrderInclude = {
+  ...orderDetailsInclude,
+  riderBookings: {
+    where: {
+      status: {
+        in: [RiderBookingStatus.ASSIGNED, RiderBookingStatus.PICKED_UP],
+      },
+      trackingUrl: { not: null },
+    },
+    select: { trackingUrl: true },
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+  },
+  manualShipment: {
+    select: { partnerName: true, reference: true, trackingUrl: true },
+  },
+  payments: { select: { status: true, amount: true, refundStatus: true } },
+} satisfies Prisma.OrderInclude;
+
 const staffName = { select: { name: true } } as const;
 
 export const adminOrderInclude = {
@@ -85,6 +124,9 @@ export const adminOrderInclude = {
     include: { recordedBy: staffName, cancelledBy: staffName },
     orderBy: { createdAt: 'asc' },
   },
+  riderBookings: { orderBy: { createdAt: 'desc' }, take: 1 },
+  manualShipment: true,
+  locationRequest: { select: { expiresAt: true, updatedAt: true } },
 } satisfies Prisma.OrderInclude;
 
 export const adminOrderDetailsInclude = {
@@ -97,26 +139,13 @@ const nextStatuses: Record<
   Partial<Record<OrderStatus, OrderStatus[]>>
 > = {
   [FulfilmentType.PICKUP]: {
-    [OrderStatus.CONFIRMED]: [
-      OrderStatus.READY_FOR_PICKUP,
-      OrderStatus.REFUNDED,
-    ],
-    [OrderStatus.READY_FOR_PICKUP]: [
-      OrderStatus.PICKED_UP,
-      OrderStatus.REFUNDED,
-    ],
+    [OrderStatus.CONFIRMED]: [OrderStatus.READY_FOR_PICKUP],
+    [OrderStatus.READY_FOR_PICKUP]: [OrderStatus.PICKED_UP],
   },
   [FulfilmentType.DELIVERY]: {
-    [OrderStatus.CONFIRMED]: [
-      OrderStatus.PACKED,
-      OrderStatus.OUT_FOR_DELIVERY,
-      OrderStatus.REFUNDED,
-    ],
-    [OrderStatus.PACKED]: [OrderStatus.OUT_FOR_DELIVERY, OrderStatus.REFUNDED],
-    [OrderStatus.OUT_FOR_DELIVERY]: [
-      OrderStatus.DELIVERED,
-      OrderStatus.REFUNDED,
-    ],
+    [OrderStatus.CONFIRMED]: [OrderStatus.PACKED, OrderStatus.OUT_FOR_DELIVERY],
+    [OrderStatus.PACKED]: [OrderStatus.OUT_FOR_DELIVERY],
+    [OrderStatus.OUT_FOR_DELIVERY]: [OrderStatus.DELIVERED],
   },
 };
 
@@ -124,7 +153,12 @@ type StatusOrder = {
   source: OrderSource;
   fulfilmentType: FulfilmentType;
   status: OrderStatus;
-  payments: { status: PaymentStatus }[];
+};
+
+type RefundPayment = {
+  status: PaymentStatus;
+  razorpayPaymentId: string | null;
+  refundStatus: RefundStatus | null;
 };
 
 export const isStaffOrder = ({ source }: { source: OrderSource }) =>
@@ -133,44 +167,27 @@ export const isStaffOrder = ({ source }: { source: OrderSource }) =>
 export const isLeavingShop = (status: OrderStatus) =>
   LEAVING_STATUSES.includes(status);
 
-export const getNextStatuses = (
-  order: StatusOrder,
-  role: UserRole,
-): OrderStatus[] => {
-  const { source, fulfilmentType, status, payments } = order;
-
-  if (status === OrderStatus.PENDING)
-    return role === UserRole.ADMIN &&
-      payments.some(({ status }) => status === PaymentStatus.SUCCESS)
-      ? [OrderStatus.REFUNDED]
-      : [];
-
+export const getNextStatuses = ({
+  source,
+  fulfilmentType,
+  status,
+}: StatusOrder): OrderStatus[] => {
   const statuses = nextStatuses[fulfilmentType][status] ?? [];
 
-  if (!isStaffOrder({ source }))
-    return role === UserRole.ADMIN
-      ? statuses
-      : statuses.filter((next) => next !== OrderStatus.REFUNDED);
-
-  const staffStatuses = statuses.filter(
-    (next) => next !== OrderStatus.REFUNDED,
-  );
-
-  return status === OrderStatus.CONFIRMED &&
+  return isStaffOrder({ source }) &&
+    status === OrderStatus.CONFIRMED &&
     fulfilmentType === FulfilmentType.PICKUP
-    ? [...staffStatuses, OrderStatus.PICKED_UP]
-    : staffStatuses;
+    ? [...statuses, OrderStatus.PICKED_UP]
+    : statuses;
 };
 
 export const isClosedOrder = ({ status }: { status: OrderStatus }) =>
   CLOSED_STATUSES.includes(status);
 
-export const canEditOrder = (order: {
-  source: OrderSource;
-  status: OrderStatus;
-}) => isStaffOrder(order) && TO_PACK_STATUSES.includes(order.status);
+export const isCompletedOrder = ({ status }: { status: OrderStatus }) =>
+  COMPLETED_STATUSES.includes(status);
 
-export const canCancelOrder = (
+export const canEditOrder = (
   order: { source: OrderSource; status: OrderStatus },
   role: UserRole,
 ) =>
@@ -178,6 +195,136 @@ export const canCancelOrder = (
   (role === UserRole.ADMIN ? OPEN_STATUSES : TO_PACK_STATUSES).includes(
     order.status,
   );
+
+export const ACTIVE_RIDER_MESSAGE =
+  'A rider is booked for this order. Cancel the rider first';
+
+export const hasActiveRider = ({
+  riderBookings,
+}: {
+  riderBookings: { status: RiderBookingStatus }[];
+}) =>
+  riderBookings.some(({ status }) => ACTIVE_RIDER_STATUSES.includes(status));
+
+export const canBookRider = (order: {
+  fulfilmentType: FulfilmentType;
+  status: OrderStatus;
+  riderBookings: { status: RiderBookingStatus }[];
+  manualShipment: object | null;
+}) =>
+  order.fulfilmentType === FulfilmentType.DELIVERY &&
+  (order.status === OrderStatus.PACKED ||
+    (order.status === OrderStatus.OUT_FOR_DELIVERY &&
+      order.riderBookings.length > 0)) &&
+  !order.manualShipment &&
+  !hasActiveRider(order);
+
+export const canEditShipment = (order: {
+  fulfilmentType: FulfilmentType;
+  status: OrderStatus;
+  riderBookings: { status: RiderBookingStatus }[];
+}) =>
+  order.fulfilmentType === FulfilmentType.DELIVERY &&
+  OPEN_STATUSES.includes(order.status) &&
+  !hasActiveRider(order);
+
+export const canSetLocation = (order: {
+  source: OrderSource;
+  fulfilmentType: FulfilmentType;
+  status: OrderStatus;
+  riderBookings: { status: RiderBookingStatus }[];
+  deliveryAddress: { latitude: Prisma.Decimal | null } | null;
+}) =>
+  isStaffOrder(order) &&
+  !order.deliveryAddress?.latitude &&
+  order.fulfilmentType === FulfilmentType.DELIVERY &&
+  TO_PACK_STATUSES.includes(order.status) &&
+  !hasActiveRider(order);
+
+export const getUnrefundedPayments = <Payment extends RefundPayment>(
+  payments: Payment[],
+) =>
+  payments.filter(
+    ({ status, razorpayPaymentId, refundStatus }) =>
+      status === PaymentStatus.SUCCESS && razorpayPaymentId && !refundStatus,
+  );
+
+export const canCancelOrder = (
+  order: {
+    source: OrderSource;
+    status: OrderStatus;
+    packedAt: Date | null;
+    payments: RefundPayment[];
+  },
+  role: UserRole,
+) => {
+  const isAdmin = role === UserRole.ADMIN;
+  const isCancellable = isAdmin
+    ? OPEN_STATUSES.includes(order.status)
+    : order.status === OrderStatus.CONFIRMED && !order.packedAt;
+
+  if (isStaffOrder(order)) return isCancellable;
+
+  return (
+    (isCancellable || (isAdmin && order.status === OrderStatus.PENDING)) &&
+    getUnrefundedPayments(order.payments).length > 0
+  );
+};
+
+export const canChooseRefund = (
+  order: Parameters<typeof canCancelOrder>[0],
+  role: UserRole,
+) =>
+  role === UserRole.ADMIN &&
+  !isStaffOrder(order) &&
+  OPEN_STATUSES.includes(order.status) &&
+  (order.status !== OrderStatus.CONFIRMED || order.packedAt !== null);
+
+export const getReturnedPayments = <
+  Payment extends { status: PaymentStatus; amount: Prisma.Decimal },
+>(
+  payments: Payment[],
+) =>
+  payments.filter(
+    ({ status, amount }) =>
+      status === PaymentStatus.SUCCESS && amount.isNegative(),
+  );
+
+export const getRefundLeft = ({
+  totalAmount,
+  payments,
+}: {
+  totalAmount: Prisma.Decimal;
+  payments: { status: PaymentStatus; amount: Prisma.Decimal }[];
+}) =>
+  getReturnedPayments(payments).reduce(
+    (total, { amount }) => total.add(amount),
+    totalAmount,
+  );
+
+export const isRefundedInFull = (order: {
+  source: OrderSource;
+  status: OrderStatus;
+  paymentStatus: boolean;
+  totalAmount: Prisma.Decimal;
+  payments: { status: PaymentStatus; amount: Prisma.Decimal }[];
+}) =>
+  !isStaffOrder(order) &&
+  order.paymentStatus &&
+  OPEN_STATUSES.includes(order.status) &&
+  getRefundLeft(order).lte(0);
+
+export const getRefundDue = ({
+  payments,
+}: {
+  payments: { refundStatus: RefundStatus | null; amount: Prisma.Decimal }[];
+}) =>
+  payments
+    .filter(({ refundStatus }) => refundStatus === RefundStatus.DUE)
+    .reduce(
+      (total, { amount }) => total.add(amount.abs()),
+      new Prisma.Decimal(0),
+    );
 
 export const getBalanceDue = ({
   source,
@@ -197,9 +344,23 @@ export const getBalanceDue = ({
     : totalAmount.sub(amountPaid);
 };
 
+export const partlyKeptOrderWhere = {
+  source: OrderSource.WEBSITE,
+  status: OrderStatus.CANCELLED,
+  paymentStatus: true,
+  payments: {
+    some: {
+      status: PaymentStatus.SUCCESS,
+      razorpayPaymentId: { not: null },
+      refundStatus: null,
+    },
+  },
+} satisfies Prisma.OrderWhereInput;
+
 export const partRefundWhere = {
   status: PaymentStatus.SUCCESS,
   amount: { lt: 0 },
+  OR: [{ refundStatus: null }, { refundStatus: { not: RefundStatus.DUE } }],
   order: { source: OrderSource.WEBSITE },
 } satisfies Prisma.PaymentWhereInput;
 
@@ -214,37 +375,47 @@ export const getRefundableAmount = ({
   status: OrderStatus;
   paymentStatus: boolean;
   totalAmount: Prisma.Decimal;
-  payments: { status: PaymentStatus; amount: Prisma.Decimal }[];
+  payments: (RefundPayment & { amount: Prisma.Decimal })[];
 }) => {
+  const isPartlyKept =
+    status === OrderStatus.CANCELLED &&
+    getUnrefundedPayments(payments).length > 0;
+
   if (
     isStaffOrder({ source }) ||
     !paymentStatus ||
-    !COMPLETED_STATUSES.includes(status)
+    !(isCompletedOrder({ status }) || isPartlyKept)
   )
     return new Prisma.Decimal(0);
 
-  return payments
-    .filter(
-      ({ status, amount }) =>
-        status === PaymentStatus.SUCCESS && amount.isNegative(),
-    )
-    .reduce((total, { amount }) => total.add(amount), totalAmount);
+  return getRefundLeft({ totalAmount, payments });
 };
 
 export const formatAdminOrder = <
   Order extends StatusOrder &
     Parameters<typeof getBalanceDue>[0] &
-    Parameters<typeof getRefundableAmount>[0],
+    Parameters<typeof canBookRider>[0] &
+    Parameters<typeof canSetLocation>[0] &
+    Parameters<typeof getRefundableAmount>[0] &
+    Parameters<typeof canCancelOrder>[0] &
+    Parameters<typeof getRefundDue>[0],
 >(
   order: Order,
   role: UserRole,
 ) => ({
   ...order,
   balanceDue: getBalanceDue(order),
-  nextStatuses: getNextStatuses(order, role),
-  canEdit: canEditOrder(order),
+  nextStatuses: getNextStatuses(order),
+  canEdit: canEditOrder(order, role),
   canCancel: canCancelOrder(order, role),
+  canChooseRefund: canChooseRefund(order, role),
+  refundLeft: getRefundLeft(order),
+  isRefundedInFull: isRefundedInFull(order),
+  refundDue: getRefundDue(order),
   isReadOnly: isClosedOrder(order),
+  canBookRider: isBorzoEnabled() && canBookRider(order),
+  canEditShipment: canEditShipment(order),
+  canSetLocation: canSetLocation(order),
   refundableAmount:
     role === UserRole.ADMIN
       ? getRefundableAmount(order)
@@ -264,6 +435,9 @@ export const lockOrder = async (
       deliveryAddress: true,
       payments: true,
       invoice: true,
+      riderBookings: true,
+      manualShipment: true,
+      user: { select: { email: true } },
     },
   });
 };
@@ -272,7 +446,7 @@ export const addOrderEvent = (
   tx: Prisma.TransactionClient,
   event: {
     orderId: string;
-    userId: string;
+    userId: string | null;
     type: OrderEventType;
     changes?: string[];
   },

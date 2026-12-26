@@ -5,21 +5,14 @@ import type { AdminOrder } from '../../../types/adminTypes';
 import { formatDate } from '../../../utils/dates';
 import { formatAddress } from '../../addresses/addressUi';
 import WholesaleBadge from '../customers/WholesaleBadge';
-import { isOverdue, sourceLabels } from './adminOrderUi';
+import LocationDetails from '../location/LocationDetails';
+import { getMapUrl, isOverdue, sourceLabels } from './adminOrderUi';
 
 type CustomerCardProps = {
   order: AdminOrder;
 };
 
 const linkClass = 'font-bold text-primary underline-offset-4 hover:underline';
-
-function getMapUrl(address: NonNullable<AdminOrder['deliveryAddress']>) {
-  const { latitude, longitude } = address;
-  const query =
-    latitude && longitude ? `${latitude},${longitude}` : formatAddress(address);
-
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-}
 
 export default function CustomerCard({ order }: CustomerCardProps) {
   const { user, customer, deliveryAddress, contactName, contactPhone } = order;
@@ -70,6 +63,7 @@ export default function CustomerCard({ order }: CustomerCardProps) {
           >
             Open in Google Maps
           </a>
+          <LocationDetails order={order} />
         </>
       )}
       {order.notes && (
@@ -78,11 +72,14 @@ export default function CustomerCard({ order }: CustomerCardProps) {
         </p>
       )}
       <p className="mt-4 border-t border-border pt-4 text-sm wrap-break-word text-muted">
-        {user
-          ? `Account: ${user.name ? `${user.name}, ` : ''}${user.email}`
-          : `${sourceLabels[order.source]} order${
-              order.takenBy ? `, taken by ${order.takenBy.name}` : ''
-            }`}
+        {order.source !== 'WEBSITE' && (
+          <span className="block">
+            {sourceLabels[order.source]} order
+            {order.takenBy && `, taken by ${order.takenBy.name}`}
+          </span>
+        )}
+        {user &&
+          `Website account: ${user.name ? `${user.name}, ` : ''}${user.email}`}
       </p>
     </section>
   );

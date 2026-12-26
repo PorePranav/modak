@@ -8,7 +8,8 @@ export function useStandardCharge(values: OrderFormValues) {
   const { store } = useStore();
   const chosenAddress = findChosenAddress(savedAddresses, values);
 
-  if (!store || !chosenAddress) return null;
+  if (!store || !chosenAddress || chosenAddress.distanceFromStore === null)
+    return null;
 
   const { deliveryFee, distanceFromStore } = chosenAddress;
   const { freeDeliveryAbove, maxDeliveryDistanceKm } = store;
@@ -19,7 +20,7 @@ export function useStandardCharge(values: OrderFormValues) {
 
   return {
     charge: isFree ? 0 : deliveryFee,
-    distance: Number(distanceFromStore),
+    distance: distanceFromStore,
     maxDistance: maxDeliveryDistanceKm,
     freeAbove: isFree ? freeDeliveryAbove : null,
   };

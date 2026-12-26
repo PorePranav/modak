@@ -1,7 +1,7 @@
 import AdminPage from '../../features/admin/AdminPage';
 import AdminSkeleton from '../../features/admin/AdminSkeleton';
-import MoneyToReturn from '../../features/admin/dashboard/MoneyToReturn';
 import PaymentIssues from '../../features/admin/dashboard/PaymentIssues';
+import RefundedOrders from '../../features/admin/dashboard/RefundedOrders';
 import StatCard from '../../features/admin/dashboard/StatCard';
 import UpcomingDays from '../../features/admin/dashboard/UpcomingDays';
 import { useDashboard } from '../../features/admin/dashboard/useDashboard';
@@ -40,7 +40,7 @@ export default function Dashboard() {
     upcomingDays,
     paymentIssues,
     moneyDue,
-    moneyToReturn,
+    refundedOrders,
   } = dashboard;
   const ordersToday = upcomingDays.find(({ date }) => date === today);
   const { pickup, delivery } = ordersToday ?? { pickup: 0, delivery: 0 };
@@ -49,7 +49,7 @@ export default function Dashboard() {
     <AdminPage title="Dashboard">
       <StoreNotice className="mb-6" />
       <PaymentIssues orders={paymentIssues} />
-      <MoneyToReturn orders={moneyToReturn} />
+      <RefundedOrders orders={refundedOrders} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard

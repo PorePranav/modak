@@ -51,8 +51,25 @@ export default function OrderForm({
       return;
     }
 
+    if (!isWholesale && !(values.contactName && values.contactPhone)) {
+      toast.error('Choose a customer or add a new one');
+      return;
+    }
+
     if (values.items.length === 0) {
       toast.error('Add at least one product');
+      return;
+    }
+
+    if (
+      values.fulfilmentType === 'DELIVERY' &&
+      !(values.address && values.area)
+    ) {
+      toast.error(
+        values.address
+          ? 'Edit the delivery address and add its area'
+          : 'Choose or add a delivery address',
+      );
       return;
     }
 
@@ -90,7 +107,7 @@ export default function OrderForm({
         />
         <FulfilmentFields
           values={values}
-          savedDate={savedValues?.requestedDate}
+          savedValues={savedValues}
           warnings={getDateWarnings(values, products)}
           onChange={onChange}
         />

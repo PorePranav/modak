@@ -11,8 +11,10 @@ import {
   dueOrderWhere,
   getBalanceDue,
   getOrderNumber,
+  isRefundedInFull,
   isStaffOrder,
   openOrderWhere,
+  partlyKeptOrderWhere,
   partRefundWhere,
   paymentMethodLabels,
   sourceLabels,
@@ -41,7 +43,10 @@ import { salesReportQuerySchema } from '../validators/report.validations';
 const getSales = async (fromDate: string) => {
   const from = new Date(`${fromDate}T00:00:00+05:30`);
 
-  const where = { ...activeOrderWhere, createdAt: { gte: from } };
+  const where = {
+    OR: [activeOrderWhere, partlyKeptOrderWhere],
+    createdAt: { gte: from },
+  } satisfies Prisma.OrderWhereInput;
 
   const [{ _sum, _count }, partRefunds] = await Promise.all([
     prisma.order.aggregate({
@@ -114,7 +119,7 @@ export const getDashboard = catchAsync(
       overdue,
       paymentIssues,
       moneyDue,
-      moneyToReturn,
+      refundedOrders,
     ] = await Promise.all([
       getSales(todayInIndia),
       getSales(`${todayInIndia.slice(0, 7)}-01`),
@@ -137,7 +142,9 @@ export const getDashboard = catchAsync(
           source: OrderSource.WEBSITE,
           paymentStatus: false,
           status: { not: OrderStatus.REFUNDED },
-          payments: { some: { status: PaymentStatus.SUCCESS } },
+          payments: {
+            some: { status: PaymentStatus.SUCCESS, refundStatus: null },
+          },
         },
         select: { id: true, contactName: true, totalAmount: true },
         orderBy: { createdAt: 'desc' },
@@ -149,20 +156,11 @@ export const getDashboard = catchAsync(
       }),
       prisma.order.findMany({
         where: {
-          ...staffOrderWhere,
-          OR: [
-            { status: OrderStatus.CANCELLED, amountPaid: { gt: 0 } },
-            { amountPaid: { gt: prisma.order.fields.totalAmount } },
-          ],
+          ...openOrderWhere,
+          source: OrderSource.WEBSITE,
+          payments: { some: partRefundWhere },
         },
-        select: {
-          id: true,
-          contactName: true,
-          source: true,
-          status: true,
-          totalAmount: true,
-          amountPaid: true,
-        },
+        include: { payments: true },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
@@ -182,11 +180,9 @@ export const getDashboard = catchAsync(
           ),
           orders: moneyDue._count,
         },
-        moneyToReturn: moneyToReturn.map((order) => ({
-          id: order.id,
-          contactName: order.contactName,
-          amount: getBalanceDue(order).neg(),
-        })),
+        refundedOrders: refundedOrders
+          .filter(isRefundedInFull)
+          .map(({ id, contactName }) => ({ id, contactName })),
       },
     });
   },
@@ -628,7 +624,11 @@ const getCsvRows = (
       ),
     ].join(', '),
     getPayments(order)
-      .map(({ razorpayPaymentId, reference }) => razorpayPaymentId ?? reference)
+      .map(
+        ({ razorpayPaymentId, reference, refundReference }) =>
+          (type === 'Refund' && refundReference) ||
+          (razorpayPaymentId ?? reference),
+      )
       .filter(Boolean)
       .join(' '),
     order.taxableValue ? '' : 'No GST breakup saved',

@@ -106,6 +106,11 @@ export type Coordinates = {
   longitude: number;
 };
 
+export type ConfirmLocationPayload = {
+  code: string;
+  location: Coordinates;
+};
+
 export type AddressPayload = Coordinates & {
   fullName: string;
   phoneNumber: string;
@@ -200,8 +205,13 @@ export type Invoice = {
   cancelledAt: string | null;
 };
 
+export type StaffOrderSource = 'PHONE' | 'WHATSAPP' | 'WALK_IN';
+
+export type OrderSource = 'WEBSITE' | StaffOrderSource;
+
 export type Order = {
   id: string;
+  source: OrderSource;
   status: OrderStatus;
   fulfilmentType: FulfilmentType;
   requestedDate: string;
@@ -216,9 +226,18 @@ export type Order = {
   cgstAmount: string | null;
   sgstAmount: string | null;
   paymentStatus: boolean;
+  amountPaid: string;
+  balanceDue: string;
+  refundAmount?: string;
   createdAt: string;
   invoice: Invoice | null;
   deliveryAddress: OrderAddress | null;
+  riderBookings: { trackingUrl: string }[];
+  manualShipment: {
+    partnerName: string;
+    reference: string | null;
+    trackingUrl: string | null;
+  } | null;
   orderItems: OrderItem[];
 };
 

@@ -1,6 +1,7 @@
+import { HiArrowLeft } from 'react-icons/hi2';
 import { Link, useParams } from 'react-router-dom';
 
-import { orderNumber } from '../features/orders/orderUi';
+import { orderNumber, placedLabels } from '../features/orders/orderUi';
 import OrderError from '../features/orders/OrderError';
 import OrderSkeleton from '../features/orders/OrderSkeleton';
 import OrderSummary from '../features/orders/OrderSummary';
@@ -20,8 +21,9 @@ export default function OrderDetails() {
       <Link
         viewTransition
         to="/orders"
-        className="font-bold text-primary underline-offset-4 hover:underline"
+        className="inline-flex items-center gap-1.5 font-bold text-primary underline-offset-4 hover:underline"
       >
+        <HiArrowLeft className="h-4 w-4" aria-hidden="true" />
         All orders
       </Link>
 
@@ -33,14 +35,14 @@ export default function OrderDetails() {
         </div>
       ) : (
         <>
-          <div className="mb-6 mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
+          <div className="mb-6 mt-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <h1 className={pageTitleClass}>Order {orderNumber(order.id)}</h1>
-              <p className="mt-1 text-muted">
-                Placed on {formatDateTime(order.createdAt)}
-              </p>
+              <StatusBadge status={order.status} />
             </div>
-            <StatusBadge status={order.status} />
+            <p className="mt-2 text-muted">
+              {placedLabels[order.source]} on {formatDateTime(order.createdAt)}
+            </p>
           </div>
           <StatusTracker order={order} />
           <OrderSummary order={order} />

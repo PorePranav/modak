@@ -1,5 +1,4 @@
 import type {
-  Address,
   BlockedDate,
   DeliveryFeeTier,
   FulfilmentType,
@@ -11,18 +10,27 @@ import type {
   ProductCategory,
   ProductOption,
   ProductUnit,
+  StaffOrderSource,
   User,
 } from './types';
 
-export type SavedAddress = Address & {
+export type WebsiteAccount = Pick<User, 'id' | 'name' | 'email'>;
+
+export type WrittenAddress = {
+  address: string;
+  area: string;
+  postalCode: string;
+};
+
+export type SavedAddress = WrittenAddress & {
+  id: string | null;
+  hasPin: boolean;
+  isWaitingForPin: boolean;
+  distanceFromStore: number | null;
   deliveryFee: number | null;
 };
 
-export type StaffOrderSource = 'PHONE' | 'WHATSAPP' | 'WALK_IN';
-
 export type CustomerType = 'RETAIL' | 'WHOLESALE';
-
-export type OrderSource = 'WEBSITE' | StaffOrderSource;
 
 export type StaffPaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER';
 
@@ -30,26 +38,95 @@ export type PaymentMethod = 'RAZORPAY' | StaffPaymentMethod;
 
 type StaffName = { name: string };
 
-export type AdminOrder = Omit<Order, 'deliveryAddress' | 'orderItems'> & {
-  source: OrderSource;
+export type RiderBookingStatus =
+  | 'UNCONFIRMED'
+  | 'SEARCHING'
+  | 'ASSIGNED'
+  | 'PICKED_UP'
+  | 'DELIVERED'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export type RiderBooking = {
+  id: string;
+  partnerOrderId: string | null;
+  status: RiderBookingStatus;
+  price: string;
+  riderName: string | null;
+  riderPhone: string | null;
+  trackingUrl: string | null;
+  createdAt: string;
+};
+
+export type RiderOptions = {
+  weightKg: number;
+  isInsured: boolean;
+};
+
+export type RiderQuoteParams = RiderOptions & { orderId: string };
+
+export type RiderQuote = {
+  price: string;
+  insuranceFee: string;
+  dropLocation: { latitude: number; longitude: number } | null;
+  isTest: boolean;
+};
+
+export type BookRiderPayload = {
+  orderId: string;
+  newBooking: RiderOptions & { price: number };
+};
+
+export type ManualShipment = {
+  id: string;
+  partnerName: string;
+  reference: string | null;
+  trackingUrl: string | null;
+  cost: string | null;
+  createdAt: string;
+};
+
+export type SaveShipmentPayload = {
+  orderId: string;
+  shipment: {
+    partnerName: string;
+    reference: string;
+    trackingUrl: string;
+    cost: number | null;
+  };
+};
+
+export type AdminOrder = Omit<
+  Order,
+  'deliveryAddress' | 'orderItems' | 'riderBookings' | 'manualShipment'
+> & {
+  riderBookings: RiderBooking[];
+  canBookRider: boolean;
+  manualShipment: ManualShipment | null;
+  canEditShipment: boolean;
+  canSetLocation: boolean;
+  locationRequest: { expiresAt: string; updatedAt: string } | null;
   customerType: CustomerType;
   customer: CustomerDetails | null;
   notes: string | null;
-  amountPaid: string;
-  balanceDue: string;
   refundableAmount: string;
+  refundDue: string;
+  refundLeft: string;
+  canChooseRefund: boolean;
+  isRefundedInFull: boolean;
   updatedAt: string;
   nextStatuses: OrderStatus[];
   canEdit: boolean;
   canCancel: boolean;
   isReadOnly: boolean;
-  user: Pick<User, 'id' | 'name' | 'email'> | null;
+  user: WebsiteAccount | null;
   takenBy: StaffName | null;
   deliveryAddress:
     | (OrderAddress & {
         latitude: string | null;
         longitude: string | null;
         distanceFromStore: string | null;
+        locationConfirmedAt: string | null;
       })
     | null;
   orderItems: AdminOrderItem[];
@@ -71,14 +148,40 @@ export type OrderEventType =
   | 'STATUS_CHANGED'
   | 'PAYMENT_ADDED'
   | 'PAYMENT_CANCELLED'
-  | 'CANCELLED';
+  | 'CANCELLED'
+  | 'REFUND_SENT'
+  | 'REFUND_FAILED'
+  | 'RIDER_BOOKED'
+  | 'RIDER_CANCELLED'
+  | 'SHIPMENT_ADDED'
+  | 'SHIPMENT_EDITED'
+  | 'SHIPMENT_REMOVED'
+  | 'LOCATION_CONFIRMED'
+  | 'LOCATION_REMOVED';
 
 export type OrderEvent = {
   id: string;
   type: OrderEventType;
   changes: string[];
   createdAt: string;
-  user: StaffName;
+  user: StaffName | null;
+};
+
+export type SaveAddressPayload = WrittenAddress & {
+  phone: string;
+  replaced: WrittenAddress | null;
+};
+
+export type LocationTarget = { orderId: string } | { addressId: string };
+
+export type LocationLink = {
+  code: string;
+  expiresAt: string;
+};
+
+export type SaveLocationPayload = {
+  orderId: string;
+  location: string;
 };
 
 export type AdminPayment = {
@@ -89,6 +192,9 @@ export type AdminPayment = {
   amount: string;
   paymentTime: string;
   status: 'SUCCESS' | 'FAILED' | 'CANCELLED';
+  refundStatus: 'DUE' | 'PENDING' | 'PROCESSED' | null;
+  refundReference: string | null;
+  refundError: string | null;
   recordedBy: StaffName | null;
   cancelledBy: StaffName | null;
 };
@@ -115,6 +221,7 @@ export type StaffOrderPayload = {
   source: StaffOrderSource;
   customerType: CustomerType;
   customerId: string | null;
+  userId: string | null;
   contactName: string;
   contactPhone: string;
   requestedDate: string;
@@ -149,6 +256,7 @@ export type EditStaffOrderPayload = {
 export type CancelOrderPayload = {
   orderId: string;
   reason: string;
+  refundAmount: number | null;
 };
 
 export type AddPaymentPayload = {
@@ -167,6 +275,11 @@ export type AddRefundPayload = {
     reason: string;
     paidOn: string;
   };
+};
+
+export type SendRefundPayload = {
+  orderId: string;
+  newRefund: { amount: number; reason: string; requestId: string };
 };
 
 export type RemovePaymentPayload = {
@@ -195,6 +308,14 @@ export type Customer = CustomerDetails & {
   lastOrderAt: string | null;
   amountDue: string | number;
   oldestDueDate: string | null;
+  account: WebsiteAccount | null;
+};
+
+export type CustomerMatch = {
+  name: string | null;
+  phone: string | null;
+  customer: Customer | null;
+  account: WebsiteAccount | null;
 };
 
 export type CustomerParams = {
@@ -286,7 +407,7 @@ export type Dashboard = {
   openOrders: { total: number; dueToday: number; overdue: number };
   paymentIssues: Pick<Order, 'id' | 'contactName' | 'totalAmount'>[];
   moneyDue: Sales;
-  moneyToReturn: { id: string; contactName: string; amount: string }[];
+  refundedOrders: { id: string; contactName: string }[];
 };
 
 export type PrepItem = {

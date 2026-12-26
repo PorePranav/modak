@@ -21,8 +21,8 @@ export default function OrderSkeleton({
           <Skeleton className="mb-4 h-28 rounded-3xl" />
         </>
       )}
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        {[5, 8].map((lines) => (
+      <div className="grid items-start gap-4 md:grid-cols-[3fr_2fr]">
+        {[8, 5].map((lines) => (
           <div key={lines} className={`${cardClass} space-y-3 p-5 sm:p-6`}>
             <Skeleton className="h-6 w-1/2" />
             {Array.from({ length: lines }, (_, i) => (

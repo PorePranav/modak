@@ -6,6 +6,7 @@ type ChoiceCardProps = {
   onSelect: () => void;
   title: string;
   children?: ReactNode;
+  action?: ReactNode;
 };
 
 export default function ChoiceCard({
@@ -14,10 +15,11 @@ export default function ChoiceCard({
   onSelect,
   title,
   children,
+  action,
 }: ChoiceCardProps) {
-  return (
+  const card = (
     <label
-      className={`flex gap-3 rounded-2xl border p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary ${
+      className={`flex gap-3 rounded-2xl border p-4 ${action ? 'pr-16' : ''} transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary ${
         checked
           ? 'border-primary bg-background'
           : 'border-border hover:border-primary/50'
@@ -37,5 +39,16 @@ export default function ChoiceCard({
         )}
       </span>
     </label>
+  );
+
+  if (!action) return card;
+
+  return (
+    <div className="relative">
+      {card}
+      <div className="absolute inset-y-0 right-2 flex items-center">
+        {action}
+      </div>
+    </div>
   );
 }

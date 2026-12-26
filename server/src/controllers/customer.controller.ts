@@ -6,31 +6,58 @@ import catchAsync from '../utils/catchAsync';
 import { activeOrderWhere, dueOrderWhere } from '../utils/orderUtils';
 import { isUniqueConstraintError } from '../utils/prismaErrors';
 import { getTodayInIndia, parseQuery } from '../utils/utilFunctions';
-import { CustomerType } from '../generated/prisma/enums';
+import { CustomerType, OrderSource, UserRole } from '../generated/prisma/enums';
 import { Prisma } from '../generated/prisma/client';
 import type { Customer } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
 import {
+  customerMatchesQuerySchema,
   listCustomersQuerySchema,
   type CreateCustomerInput,
   type UpdateCustomerInput,
 } from '../validators/customer.validations';
 
+const MAX_MATCHES = 5;
+const MAX_ACCOUNT_ORDERS = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const getPhoneDigits = (search: string) =>
+  /^\+?[\d\s-]+$/.test(search) ? search.replace(/\D/g, '').slice(-10) : '';
+
 const getSearchFilter = (search: string): Prisma.CustomerWhereInput => {
-  const digits = search.replace(/\D/g, '').slice(-10);
+  const digits = getPhoneDigits(search);
 
   return {
     OR: [
       { name: { contains: search, mode: 'insensitive' } },
       { area: { contains: search, mode: 'insensitive' } },
-      ...(/^\+?[\d\s-]+$/.test(search) && digits
-        ? [{ phone: { contains: digits } }]
-        : []),
+      ...(digits ? [{ phone: { contains: digits } }] : []),
     ],
   };
 };
+
+const isSameName = (accountName: string | null | undefined, name: string) =>
+  accountName?.trim().toLowerCase() === name.trim().toLowerCase();
+
+const accountWithContacts = {
+  id: true,
+  name: true,
+  email: true,
+  orders: {
+    where: activeOrderWhere,
+    select: { source: true, contactName: true, contactPhone: true },
+    orderBy: { createdAt: 'desc' },
+    take: MAX_ACCOUNT_ORDERS,
+  },
+  addresses: {
+    select: { fullName: true, phoneNumber: true },
+    orderBy: { id: 'desc' },
+  },
+} satisfies Prisma.UserSelect;
+
+type AccountWithContacts = Prisma.UserGetPayload<{
+  select: typeof accountWithContacts;
+}>;
 
 type Due = { amountDue: Prisma.Decimal; oldestDueDate: Date };
 
@@ -99,20 +126,66 @@ const getDues = async (type?: CustomerType) => {
   return { customers, ages: getDueAges(orderDues) };
 };
 
-const addOrderTotals = async (
-  customers: Customer[],
-  dues: Map<string, Due>,
-) => {
-  const totals = await prisma.order.groupBy({
-    by: ['contactPhone'],
+const getAccountPhone = ({ name, orders, addresses }: AccountWithContacts) => {
+  const order = orders.find(
+    ({ source, contactName }) =>
+      source !== OrderSource.WEBSITE || isSameName(name, contactName),
+  );
+  const address = addresses.find(({ fullName }) => isSameName(name, fullName));
+
+  return order?.contactPhone ?? address?.phoneNumber ?? null;
+};
+
+const getAccounts = async (customers: Customer[]) => {
+  const orders = await prisma.order.findMany({
     where: {
       ...activeOrderWhere,
       contactPhone: { in: customers.map(({ phone }) => phone) },
+      user: { role: UserRole.CUSTOMER },
     },
-    _count: true,
-    _sum: { totalAmount: true },
-    _max: { createdAt: true },
+    distinct: ['contactPhone', 'contactName', 'userId', 'source'],
+    select: {
+      contactPhone: true,
+      contactName: true,
+      source: true,
+      user: { select: { id: true, name: true, email: true } },
+    },
+    orderBy: { createdAt: 'desc' },
   });
+
+  return new Map(
+    customers.map(({ phone }) => {
+      const customerOrders = orders.filter(
+        ({ contactPhone }) => contactPhone === phone,
+      );
+      const order =
+        customerOrders.find(({ source }) => source !== OrderSource.WEBSITE) ??
+        customerOrders.find(({ user, contactName }) =>
+          isSameName(user?.name, contactName),
+        );
+
+      return [phone, order?.user ?? null];
+    }),
+  );
+};
+
+const addOrderDetails = async (
+  customers: Customer[],
+  dues: Map<string, Due>,
+) => {
+  const [totals, accounts] = await Promise.all([
+    prisma.order.groupBy({
+      by: ['contactPhone'],
+      where: {
+        ...activeOrderWhere,
+        contactPhone: { in: customers.map(({ phone }) => phone) },
+      },
+      _count: true,
+      _sum: { totalAmount: true },
+      _max: { createdAt: true },
+    }),
+    getAccounts(customers),
+  ]);
 
   return customers.map((customer) => {
     const total = totals.find(
@@ -127,6 +200,7 @@ const addOrderTotals = async (
       lastOrderAt: total?._max.createdAt ?? null,
       amountDue: due?.amountDue ?? 0,
       oldestDueDate: due?.oldestDueDate ?? null,
+      account: accounts.get(customer.phone) ?? null,
     };
   });
 };
@@ -182,7 +256,7 @@ export const getCustomers = catchAsync(
         ),
         ages,
       },
-      data: await addOrderTotals(customerPage, dues),
+      data: await addOrderDetails(customerPage, dues),
     });
   },
 );
@@ -193,7 +267,7 @@ const sendCustomer = async (
   statusCode = 200,
 ) => {
   const { customers: dues } = await getDues();
-  const [data] = await addOrderTotals([customer], dues);
+  const [data] = await addOrderDetails([customer], dues);
 
   res.status(statusCode).json({ status: 'success', data });
 };
@@ -209,6 +283,103 @@ const checkWholesaleAddress = ({
       400,
     );
 };
+
+const findAccounts = async (search: string) => {
+  const digits = getPhoneDigits(search);
+  const matchesSearch = { contains: search, mode: 'insensitive' } as const;
+
+  const accounts = await prisma.user.findMany({
+    where: {
+      role: UserRole.CUSTOMER,
+      OR: [
+        { name: matchesSearch },
+        { email: matchesSearch },
+        ...(digits
+          ? [
+              {
+                orders: {
+                  some: {
+                    ...activeOrderWhere,
+                    contactPhone: { contains: digits },
+                  },
+                },
+              },
+              { addresses: { some: { phoneNumber: { contains: digits } } } },
+            ]
+          : []),
+      ],
+    },
+    select: accountWithContacts,
+    orderBy: [{ name: 'asc' }, { email: 'asc' }],
+    take: MAX_MATCHES,
+  });
+
+  return accounts
+    .map((account) => ({
+      account: { id: account.id, name: account.name, email: account.email },
+      phone: getAccountPhone(account),
+    }))
+    .filter(
+      ({ account, phone }) =>
+        !digits || phone?.includes(digits) || account.email.includes(digits),
+    );
+};
+
+export const getCustomerMatches = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const { search, type } = parseQuery(customerMatchesQuerySchema, req.query);
+    const [foundCustomers, accounts, { customers: dues }] = await Promise.all([
+      prisma.customer.findMany({
+        where: { ...getSearchFilter(search), type },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        take: MAX_MATCHES,
+      }),
+      findAccounts(search),
+      getDues(),
+    ]);
+    const accountCustomers = await prisma.customer.findMany({
+      where: {
+        type,
+        id: { notIn: foundCustomers.map(({ id }) => id) },
+        phone: { in: accounts.flatMap(({ phone }) => phone ?? []) },
+      },
+    });
+    const customers = await addOrderDetails(
+      [...foundCustomers, ...accountCustomers],
+      dues,
+    );
+
+    const customerMatches = customers.map((customer) => {
+      const { name, phone } = customer;
+      const account =
+        customer.type === CustomerType.WHOLESALE
+          ? null
+          : (customer.account ??
+            accounts.find((match) => match.phone === phone)?.account ??
+            null);
+
+      return { name, phone, customer, account };
+    });
+    const accountMatches = accounts
+      .filter(
+        ({ account: { id } }) =>
+          !customerMatches.some(({ account }) => account?.id === id),
+      )
+      .map(({ account, phone }) => ({
+        name: account.name,
+        phone,
+        customer: null,
+        account,
+      }));
+    const matches = [...customerMatches, ...accountMatches];
+
+    res.status(200).json({
+      status: 'success',
+      length: matches.length,
+      data: matches,
+    });
+  },
+);
 
 export const createCustomer = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {

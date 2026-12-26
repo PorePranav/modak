@@ -30,6 +30,15 @@ export const listCustomersQuerySchema = z.object({
     .default(''),
 });
 
+export const customerMatchesQuerySchema = z.object({
+  type: customerTypeSchema.optional(),
+  search: z
+    .string('Invalid search')
+    .trim()
+    .min(3, 'Type at least 3 characters')
+    .max(100, 'Search can be at most 100 characters'),
+});
+
 const customerSchema = z.object({
   name: z
     .string('Name is required')

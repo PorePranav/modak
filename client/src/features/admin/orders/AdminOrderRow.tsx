@@ -15,6 +15,8 @@ type AdminOrderRowProps = {
 };
 
 export default function AdminOrderRow({ order }: AdminOrderRowProps) {
+  const refundDue = Number(order.refundDue);
+
   return (
     <li>
       <Link
@@ -53,7 +55,9 @@ export default function AdminOrderRow({ order }: AdminOrderRowProps) {
           <p className="text-right font-extrabold tabular-nums">
             {formatAmount(order.totalAmount)}
             <span className="block text-sm">
-              <BalanceLabel balance={order.balanceDue} />
+              <BalanceLabel
+                balance={refundDue > 0 ? -refundDue : order.balanceDue}
+              />
             </span>
           </p>
         </div>

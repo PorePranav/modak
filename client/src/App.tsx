@@ -61,6 +61,7 @@ const router = createBrowserRouter(
           <Route path="/privacy" lazy={lazyPage('Privacy')} />
           <Route path="/refunds" lazy={lazyPage('Refunds')} />
           <Route path="/delivery" lazy={lazyPage('Delivery')} />
+          <Route path="/location/:code" lazy={lazyPage('ConfirmLocation')} />
           <Route element={<ProtectedRoute />}>
             <Route path="/cart" lazy={lazyPage('Cart')} />
             <Route path="/checkout" lazy={lazyPage('Checkout')} />

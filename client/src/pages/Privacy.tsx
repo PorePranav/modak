@@ -25,6 +25,12 @@ export default function Privacy() {
             deliver your order.
           </li>
           <li>
+            <strong>Location you confirm by link:</strong> if our staff send you
+            a link to mark your delivery location, the place you mark on the
+            map. We use it to deliver that order and later orders to the same
+            address.
+          </li>
+          <li>
             <strong>Pickup contact:</strong> the name and mobile number of the
             person collecting the order.
           </li>
@@ -72,6 +78,11 @@ export default function Privacy() {
             address map and measure the road distance. They receive your IP
             address when the map loads, and the map location of your address,
             but not your name or number.
+          </li>
+          <li>
+            <strong>Our delivery partners, such as Borzo,</strong> get the name,
+            mobile number, address and map location for a delivery when we send
+            it through them.
           </li>
           <li>
             <strong>Hosting and database companies</strong> store the website

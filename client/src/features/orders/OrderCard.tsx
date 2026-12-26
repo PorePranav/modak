@@ -4,7 +4,7 @@ import { cardClass } from '../../styles/classes';
 import type { Order } from '../../types/types';
 import { formatAmount } from '../../utils/currency';
 import { formatDate } from '../../utils/dates';
-import { orderNumber } from './orderUi';
+import { getAmountToPay, orderNumber } from './orderUi';
 import StatusBadge from './StatusBadge';
 
 type OrderCardProps = {
@@ -14,6 +14,7 @@ type OrderCardProps = {
 export default function OrderCard({ order }: OrderCardProps) {
   const { id, status, fulfilmentType, requestedDate, orderItems, totalAmount } =
     order;
+  const amountToPay = getAmountToPay(order);
 
   return (
     <li>
@@ -43,6 +44,11 @@ export default function OrderCard({ order }: OrderCardProps) {
             {formatAmount(totalAmount)}
           </p>
         </div>
+        {amountToPay > 0 && (
+          <p className="mt-1 text-right text-sm font-bold">
+            {formatAmount(amountToPay)} to pay
+          </p>
+        )}
       </Link>
     </li>
   );

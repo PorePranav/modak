@@ -1,8 +1,8 @@
 import api from './api';
 import type {
   AddPaymentPayload,
-  AddRefundPayload,
   AddProductOptionPayload,
+  AddRefundPayload,
   AdminOrder,
   AdminOrderDetails,
   AdminOrderPage,
@@ -12,25 +12,36 @@ import type {
   AdminProductParams,
   AdminStore,
   BlockDatePayload,
+  BookRiderPayload,
   CancelOrderPayload,
   CreateCustomerPayload,
   CreateOperatorPayload,
   CreateProductPayload,
   CreateStaffOrderPayload,
   Customer,
+  CustomerMatch,
   CustomerPage,
   CustomerParams,
+  CustomerType,
   Dashboard,
   DispatchFile,
   EditStaffOrderPayload,
   IssuedInvoices,
+  LocationLink,
+  LocationTarget,
   Operator,
   PrepList,
   PrepParams,
   RemovePaymentPayload,
+  SendRefundPayload,
   ReportFormat,
   ReportParams,
+  RiderQuote,
+  RiderQuoteParams,
   SalesReport,
+  SaveAddressPayload,
+  SaveLocationPayload,
+  SaveShipmentPayload,
   SavedAddress,
   UpdateCustomerPayload,
   UpdateOperatorPayload,
@@ -147,10 +158,17 @@ export async function editStaffOrder({
 export async function cancelOrder({
   orderId,
   reason,
+  refundAmount,
 }: CancelOrderPayload): Promise<AdminOrderDetails> {
   const { data } = await api.post(`/admin/orders/${orderId}/cancel`, {
     reason,
+    refundAmount,
   });
+  return data.data;
+}
+
+export async function retryRefund(orderId: string): Promise<AdminOrderDetails> {
+  const { data } = await api.post(`/admin/orders/${orderId}/refund/retry`);
   return data.data;
 }
 
@@ -176,6 +194,17 @@ export async function addRefund({
   return data.data;
 }
 
+export async function sendRefund({
+  orderId,
+  newRefund,
+}: SendRefundPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.post(
+    `/admin/orders/${orderId}/refunds/send`,
+    newRefund,
+  );
+  return data.data;
+}
+
 export async function removePayment({
   orderId,
   paymentId,
@@ -183,6 +212,65 @@ export async function removePayment({
   const { data } = await api.delete(
     `/admin/orders/${orderId}/payments/${paymentId}`,
   );
+  return data.data;
+}
+
+export async function fetchRiderQuote({
+  orderId,
+  ...params
+}: RiderQuoteParams): Promise<RiderQuote> {
+  const { data } = await api.get(`/admin/orders/${orderId}/rider/quote`, {
+    params,
+  });
+  return data.data;
+}
+
+export async function bookRider({
+  orderId,
+  newBooking,
+}: BookRiderPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.post(`/admin/orders/${orderId}/rider`, newBooking);
+  return data.data;
+}
+
+export async function cancelRider(orderId: string): Promise<AdminOrderDetails> {
+  const { data } = await api.post(`/admin/orders/${orderId}/rider/cancel`);
+  return data.data;
+}
+
+export async function saveShipment({
+  orderId,
+  shipment,
+}: SaveShipmentPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.put(`/admin/orders/${orderId}/shipment`, shipment);
+  return data.data;
+}
+
+export async function removeShipment(
+  orderId: string,
+): Promise<AdminOrderDetails> {
+  const { data } = await api.delete(`/admin/orders/${orderId}/shipment`);
+  return data.data;
+}
+
+export async function createLocationLink(
+  target: LocationTarget,
+): Promise<LocationLink> {
+  const path =
+    'orderId' in target
+      ? `/admin/orders/${target.orderId}`
+      : `/admin/savedAddresses/${target.addressId}`;
+  const { data } = await api.post(`${path}/location/link`);
+  return data.data;
+}
+
+export async function saveLocation({
+  orderId,
+  location,
+}: SaveLocationPayload): Promise<AdminOrderDetails> {
+  const { data } = await api.put(`/admin/orders/${orderId}/location`, {
+    location,
+  });
   return data.data;
 }
 
@@ -231,6 +319,23 @@ export async function fetchSavedAddresses(
 ): Promise<SavedAddress[]> {
   const { data } = await api.get('/admin/savedAddresses', {
     params: { phone },
+  });
+  return data.data;
+}
+
+export async function saveAddress(
+  address: SaveAddressPayload,
+): Promise<{ id: string }> {
+  const { data } = await api.post('/admin/savedAddresses', address);
+  return data.data;
+}
+
+export async function fetchCustomerMatches(
+  search: string,
+  type?: CustomerType,
+): Promise<CustomerMatch[]> {
+  const { data } = await api.get('/admin/customerMatches', {
+    params: { search, type },
   });
   return data.data;
 }

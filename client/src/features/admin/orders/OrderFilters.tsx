@@ -146,6 +146,7 @@ export default function OrderFilters({
           >
             <option value="">All</option>
             <option value="DUE">Payment due</option>
+            <option value="RETURN">Money to return</option>
           </select>
         </div>
         {hasFilters && (

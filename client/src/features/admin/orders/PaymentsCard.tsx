@@ -11,6 +11,8 @@ import AddPaymentForm from './AddPaymentForm';
 import AddRefundForm from './AddRefundForm';
 import { isStaffOrder } from './adminOrderUi';
 import PaymentRow from './PaymentRow';
+import RefundDue from './RefundDue';
+import SendRefundForm from './SendRefundForm';
 
 type PaymentsCardProps = {
   order: AdminOrder;
@@ -21,6 +23,8 @@ export default function PaymentsCard({ order }: PaymentsCardProps) {
   const { id, payments } = order;
   const isAdmin = user?.role === 'ADMIN';
   const isStaff = isStaffOrder(order);
+  const isCompleted =
+    order.status === 'DELIVERED' || order.status === 'PICKED_UP';
   const balanceDue = Number(order.balanceDue);
 
   return (
@@ -47,6 +51,16 @@ export default function PaymentsCard({ order }: PaymentsCardProps) {
           ))}
         </ul>
       )}
+      {order.isRefundedInFull && (
+        <p
+          role="alert"
+          className="mt-4 rounded-2xl border border-danger bg-danger/10 p-4 font-bold"
+        >
+          This customer already has the full amount back. Stop the delivery, or
+          check with an admin.
+        </p>
+      )}
+      <RefundDue order={order} canSend={isAdmin || !isCompleted} />
       {!isStaff && isAdmin && (
         <a
           href="https://dashboard.razorpay.com/"
@@ -59,11 +73,25 @@ export default function PaymentsCard({ order }: PaymentsCardProps) {
       )}
       {Number(order.refundableAmount) > 0 && (
         <Modal>
+          {Number(order.refundDue) === 0 && (
+            <Modal.Open opens="sendRefund">
+              <button type="button" className={`${primaryButton} mt-4 w-full`}>
+                Send refund
+              </button>
+            </Modal.Open>
+          )}
           <Modal.Open opens="refund">
-            <button type="button" className={`${secondaryButton} mt-4 w-full`}>
-              Record refund
+            <button type="button" className={`${secondaryButton} mt-3 w-full`}>
+              Record a refund sent from Razorpay
             </button>
           </Modal.Open>
+          <Modal.Window
+            name="sendRefund"
+            label="Send refund"
+            closeOnOutsideClick={false}
+          >
+            <SendRefundForm order={order} />
+          </Modal.Window>
           <Modal.Window
             name="refund"
             label="Record refund"

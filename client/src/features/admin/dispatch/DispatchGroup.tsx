@@ -6,6 +6,7 @@ import BalanceLabel from '../../../ui/BalanceLabel';
 import { formatAddress } from '../../addresses/addressUi';
 import { orderNumber } from '../../orders/orderUi';
 import StatusBadge from '../../orders/StatusBadge';
+import DispatchRider from '../rider/DispatchRider';
 
 type DispatchGroupProps = {
   title: string;
@@ -88,10 +89,11 @@ export default function DispatchGroup({
                   </li>
                 )}
               </ul>
-              <p className="flex items-center justify-between gap-2 md:flex-col md:items-end md:justify-start">
+              <div className="flex flex-wrap items-center justify-between gap-2 md:flex-col md:items-end md:justify-start">
                 <StatusBadge status={order.status} />
                 <BalanceLabel balance={order.balanceDue} />
-              </p>
+                <DispatchRider order={order} />
+              </div>
             </div>
           </li>
         ))}

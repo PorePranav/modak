@@ -50,8 +50,8 @@ export default function AddRefundForm({
           Record refund
         </h2>
         <p>
-          This only records the refund. Send the money back from the Razorpay
-          dashboard first.
+          Only for a refund you already sent from the Razorpay dashboard. This
+          does not send any money.
         </p>
         <p className="text-muted">
           Up to {formatAmount(refundableAmount)} can be refunded. A saved refund

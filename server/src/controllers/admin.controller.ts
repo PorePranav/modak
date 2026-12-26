@@ -2,11 +2,17 @@ import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
+import {
+  getSavedAddresses,
+  saveCustomerAddress,
+} from '../utils/savedAddressUtils';
 import { getStandardDeliveryFee, getStoreSettings } from '../utils/storeUtils';
 import { parseQuery } from '../utils/utilFunctions';
-import { FulfilmentType } from '../generated/prisma/enums';
 import { prisma } from '../lib/prisma';
-import { savedAddressesQuerySchema } from '../validators/address.validations';
+import {
+  savedAddressesQuerySchema,
+  type CustomerAddressInput,
+} from '../validators/address.validations';
 
 export const getAddressByIdAdmin = catchAsync(
   async (
@@ -54,37 +60,52 @@ export const getSavedAddressesAdmin = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const { phone } = parseQuery(savedAddressesQuerySchema, req.query);
 
-    const savedAddresses = await prisma.address.findMany({
-      where: {
-        OR: [
-          { phoneNumber: phone },
-          {
-            user: {
-              orders: {
-                some: {
-                  contactPhone: phone,
-                  fulfilmentType: FulfilmentType.PICKUP,
-                  confirmedAt: { not: null },
-                },
-              },
-            },
-          },
-        ],
-      },
-      orderBy: { id: 'desc' },
-    });
+    const savedAddresses = await getSavedAddresses(prisma, phone);
     const settings = await getStoreSettings();
 
     res.status(200).json({
       status: 'success',
       length: savedAddresses.length,
-      data: savedAddresses.map((address) => ({
-        ...address,
-        deliveryFee: getStandardDeliveryFee(
-          settings,
-          address.distanceFromStore.toNumber(),
-        ),
-      })),
+      data: savedAddresses.map(
+        ({
+          id,
+          fullAddress,
+          area,
+          postalCode,
+          latitude,
+          distanceFromStore,
+          linkExpiresAt,
+        }) => ({
+          id,
+          address: fullAddress,
+          area,
+          postalCode: postalCode ?? '',
+          hasPin: latitude !== null,
+          isWaitingForPin: linkExpiresAt !== null && linkExpiresAt > new Date(),
+          distanceFromStore: distanceFromStore?.toNumber() ?? null,
+          deliveryFee:
+            distanceFromStore &&
+            getStandardDeliveryFee(settings, distanceFromStore.toNumber()),
+        }),
+      ),
     });
+  },
+);
+
+export const saveCustomerAddressAdmin = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const { phone, address, area, postalCode, replaced } =
+      req.body as CustomerAddressInput;
+    const { id } = await saveCustomerAddress(
+      phone,
+      { fullAddress: address, area, postalCode },
+      replaced && {
+        fullAddress: replaced.address,
+        area: replaced.area,
+        postalCode: replaced.postalCode || null,
+      },
+    );
+
+    res.status(200).json({ status: 'success', data: { id } });
   },
 );

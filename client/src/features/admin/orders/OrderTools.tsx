@@ -5,6 +5,7 @@ import { secondaryButton } from '../../../styles/classes';
 import type { AdminOrderDetails } from '../../../types/adminTypes';
 import Modal from '../../../ui/Modal';
 import DispatchDownloads from '../dispatch/DispatchDownloads';
+import { isStaffOrder } from './adminOrderUi';
 import CancelOrderForm from './CancelOrderForm';
 
 type OrderToolsProps = {
@@ -35,10 +36,14 @@ export default function OrderTools({ order }: OrderToolsProps) {
           <Modal.Open opens="cancel">
             <button type="button" className={secondaryButton}>
               <HiOutlineXCircle className="h-5 w-5" aria-hidden="true" />
-              Cancel order
+              {isStaffOrder(order) ? 'Cancel order' : 'Cancel and refund'}
             </button>
           </Modal.Open>
-          <Modal.Window name="cancel" label="Cancel order">
+          <Modal.Window
+            name="cancel"
+            label="Cancel order"
+            closeOnOutsideClick={false}
+          >
             <CancelOrderForm order={order} />
           </Modal.Window>
         </Modal>

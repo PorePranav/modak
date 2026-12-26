@@ -26,7 +26,7 @@ export default function EditOrder() {
       ) : (
         <EmptyState
           title="This order cannot be edited"
-          message="Only orders added by staff can be edited, and only until they leave the shop."
+          message="Only orders added by staff can be edited. Operators can edit them until they leave the shop, admins until they are delivered."
           linkTo={`/admin/orders/${order.id}`}
           linkLabel="Back to the order"
         />

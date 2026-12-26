@@ -12,6 +12,7 @@ import {
   capturedPayment,
   verifyPayment,
 } from '../controllers/payment.controller';
+import { refundWebhook } from '../controllers/refund.controller';
 import {
   createOrderSchema,
   verifyPaymentSchema,
@@ -21,6 +22,7 @@ const router = Router();
 
 router.post('/failed', failedPayment);
 router.post('/captured', capturedPayment);
+router.post('/refunded', refundWebhook);
 router.get('/expirePending', expirePendingOrders);
 
 router.use(protectRoute, restrictTo(UserRole.CUSTOMER));
