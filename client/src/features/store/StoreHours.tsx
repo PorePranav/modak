@@ -8,7 +8,8 @@ export default function StoreHours() {
 
   return (
     <>
-      Open {formatTime(store.opensAt)} to {formatTime(store.closesAt)}.
+      Open {formatTime(store.opensAt)} to {formatTime(store.closesAt)}
+      {store.isClosedOnSundays && ', Monday to Saturday'}.
     </>
   );
 }

@@ -1,5 +1,12 @@
 import AppError from './AppError';
 import { formatDate } from './pdfUtils';
+import {
+  formatTime,
+  getEarliestOrderDate,
+  getTodayInIndia,
+  isSunday,
+  toDateOnly,
+} from './utilFunctions';
 import { Prisma } from '../generated/prisma/client';
 import type { StoreSettings } from '../generated/prisma/client';
 import { prisma } from '../lib/prisma';
@@ -26,6 +33,60 @@ export const getStoreSettings = async (
 export const getPauseMessage = ({ isPaused, pauseMessage }: StoreSettings) =>
   isPaused ? pauseMessage || DEFAULT_PAUSE_MESSAGE : null;
 
+const checkStoreIsOpenOn = (
+  { isClosedOnSundays }: StoreSettings,
+  requestedDate: Date,
+) => {
+  if (isClosedOnSundays && isSunday(requestedDate))
+    throw new AppError(
+      'The shop is closed on Sundays. Please choose another date',
+      400,
+    );
+};
+
+const getEarliestOpenDate = async (
+  { sameDayCutoff, closesAt, isClosedOnSundays }: StoreSettings,
+  minLeadDays: number,
+) => {
+  const date = getEarliestOrderDate(minLeadDays, sameDayCutoff ?? closesAt);
+  const blockedDates = await prisma.blockedDate.findMany({
+    where: { date: { gte: date } },
+  });
+  const blockedDays = new Set(
+    blockedDates.map((blockedDate) => toDateOnly(blockedDate.date)),
+  );
+
+  while (
+    (isClosedOnSundays && isSunday(date)) ||
+    blockedDays.has(toDateOnly(date))
+  )
+    date.setUTCDate(date.getUTCDate() + 1);
+
+  return date;
+};
+
+export const checkOrderNotice = async (
+  settings: StoreSettings,
+  requestedDate: Date,
+  minLeadDays: number,
+) => {
+  const earliestDate = await getEarliestOpenDate(settings, minLeadDays);
+
+  if (requestedDate >= earliestDate) return;
+
+  const isTooLateForToday =
+    minLeadDays === 0 && toDateOnly(requestedDate) === getTodayInIndia();
+
+  throw new AppError(
+    `${
+      isTooLateForToday
+        ? `Orders for today closed at ${formatTime(settings.sameDayCutoff ?? settings.closesAt)}. `
+        : ''
+    }Please choose ${formatDate(earliestDate)} or a later date`,
+    400,
+  );
+};
+
 export const checkStoreAcceptsOrder = async (
   settings: StoreSettings,
   requestedDate: Date,
@@ -33,6 +94,8 @@ export const checkStoreAcceptsOrder = async (
   const pauseMessage = getPauseMessage(settings);
 
   if (pauseMessage) throw new AppError(pauseMessage, 400);
+
+  checkStoreIsOpenOn(settings, requestedDate);
 
   const blockedDate = await prisma.blockedDate.findUnique({
     where: { date: requestedDate },
@@ -67,6 +130,25 @@ export const checkDeliveryDistance = (
     );
 };
 
+const getDistanceFee = (
+  { deliveryFeeTiers, deliveryFeePerKm }: StoreSettings,
+  deliveryDistance: number,
+) => {
+  const tier = deliveryFeeTiersSchema
+    .parse(deliveryFeeTiers)
+    .find(({ upToKm }) => deliveryDistance <= upToKm);
+
+  return tier ? tier.fee : Math.ceil(deliveryDistance) * deliveryFeePerKm;
+};
+
+export const getStandardDeliveryFee = (
+  settings: StoreSettings,
+  deliveryDistance: number,
+) =>
+  deliveryDistance > settings.maxDeliveryDistanceKm
+    ? null
+    : getDistanceFee(settings, deliveryDistance);
+
 export const getDeliveryCharge = (
   settings: StoreSettings,
   deliveryDistance: number,
@@ -80,11 +162,5 @@ export const getDeliveryCharge = (
   )
     return 0;
 
-  const tier = deliveryFeeTiersSchema
-    .parse(settings.deliveryFeeTiers)
-    .find(({ upToKm }) => deliveryDistance <= upToKm);
-
-  return tier
-    ? tier.fee
-    : Math.ceil(deliveryDistance) * settings.deliveryFeePerKm;
+  return getDistanceFee(settings, deliveryDistance);
 };

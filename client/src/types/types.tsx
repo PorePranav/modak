@@ -254,6 +254,9 @@ export type Store = {
   deliveryFeePerKm: number;
   opensAt: string;
   closesAt: string;
+  sameDayCutoff: string | null;
+  sameDayPrepMinutes: number;
+  isClosedOnSundays: boolean;
   legalName: string | null;
   registeredAddress: string | null;
   fssaiNumber: string | null;

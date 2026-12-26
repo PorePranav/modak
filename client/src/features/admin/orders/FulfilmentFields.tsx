@@ -1,8 +1,9 @@
-import { cardClass, inputClass, labelClass } from '../../../styles/classes';
+import { cardClass, labelClass } from '../../../styles/classes';
 import DateInput from '../../../ui/DateInput';
 import ChipGroup from '../../../ui/ChipGroup';
 import { getTodayInIndia } from '../../../utils/dates';
 import DeliveryAddressFields from './DeliveryAddressFields';
+import DeliveryChargeField from './DeliveryChargeField';
 import type { ChangeOrderForm, OrderFormValues } from './orderFormValues';
 
 type FulfilmentFieldsProps = {
@@ -49,21 +50,7 @@ export default function FulfilmentFields({
         </div>
         {isDelivery && (
           <>
-            <div className="space-y-1.5">
-              <label htmlFor="deliveryCharge" className={labelClass}>
-                Delivery charge (₹)
-              </label>
-              <input
-                type="number"
-                id="deliveryCharge"
-                min={0}
-                step={0.01}
-                placeholder="0"
-                value={values.deliveryCharge}
-                onChange={(e) => onChange({ deliveryCharge: e.target.value })}
-                className={inputClass}
-              />
-            </div>
+            <DeliveryChargeField values={values} onChange={onChange} />
             <DeliveryAddressFields values={values} onChange={onChange} />
           </>
         )}

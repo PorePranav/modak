@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
+import { getStandardDeliveryFee, getStoreSettings } from '../utils/storeUtils';
 import { parseQuery } from '../utils/utilFunctions';
 import { FulfilmentType } from '../generated/prisma/enums';
 import { prisma } from '../lib/prisma';
@@ -72,11 +73,18 @@ export const getSavedAddressesAdmin = catchAsync(
       },
       orderBy: { id: 'desc' },
     });
+    const settings = await getStoreSettings();
 
     res.status(200).json({
       status: 'success',
       length: savedAddresses.length,
-      data: savedAddresses,
+      data: savedAddresses.map((address) => ({
+        ...address,
+        deliveryFee: getStandardDeliveryFee(
+          settings,
+          address.distanceFromStore.toNumber(),
+        ),
+      })),
     });
   },
 );

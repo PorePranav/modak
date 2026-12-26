@@ -309,11 +309,14 @@ model StoreSettings {
   pauseMessage          String?
   deliveryFeeTiers      Json    @default("[{\"upToKm\":2,\"fee\":50},{\"upToKm\":5,\"fee\":65},{\"upToKm\":7,\"fee\":90},{\"upToKm\":10,\"fee\":120},{\"upToKm\":15,\"fee\":160}]")
   deliveryFeePerKm      Int     @default(10)
-  maxDeliveryDistanceKm Int     @default(20)
+  maxDeliveryDistanceKm Int     @default(25)
   freeDeliveryAbove     Int?    @default(1600)
   minLeadDays           Int     @default(0)
   opensAt               String  @default("10:00")
   closesAt              String  @default("17:00")
+  sameDayCutoff         String?
+  sameDayPrepMinutes    Int     @default(0)
+  isClosedOnSundays     Boolean @default(true)
   legalName             String?
   registeredAddress     String?
   gstin                 String?

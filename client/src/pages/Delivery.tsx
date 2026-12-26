@@ -3,10 +3,15 @@ import DeliveryFees from '../features/policies/DeliveryFees';
 import PolicyLink from '../features/policies/PolicyLink';
 import PolicyPage from '../features/policies/PolicyPage';
 import PolicySection from '../features/policies/PolicySection';
+import { getSameDayCutoff } from '../features/store/storeDates';
 import StoreHours from '../features/store/StoreHours';
+import { useStore } from '../features/store/useStore';
+import { formatDuration, formatTime } from '../utils/dates';
 import { STORE_ADDRESS, STORE_MAP_URL, STORE_PHONE } from '../utils/store';
 
 export default function Delivery() {
+  const { store } = useStore();
+
   return (
     <PolicyPage title="Delivery and pickup">
       <PolicySection title="Pickup">
@@ -39,6 +44,17 @@ export default function Delivery() {
           the earliest date for the items in your cart. Some items are made to
           order and need a few days of notice.
         </p>
+        {store && (
+          <p>
+            Orders for the same day close at{' '}
+            {formatTime(getSameDayCutoff(store))}. After that, the earliest date
+            is the next day we are open.
+            {store.sameDayPrepMinutes > 0 &&
+              ` Same-day orders need at least ${formatDuration(store.sameDayPrepMinutes)} before they are ready for pickup or sent out.`}
+            {store.isClosedOnSundays &&
+              ' We are closed on Sundays, so there is no pickup or delivery on a Sunday.'}
+          </p>
+        )}
         <p>
           We may close some dates, for example on holidays. Those dates cannot
           be chosen at checkout.

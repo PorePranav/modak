@@ -64,6 +64,9 @@ export const updateStoreSettingsSchema = z
     minLeadDays: wholeNumber('Days of notice', 0, 60),
     opensAt: time,
     closesAt: time,
+    sameDayCutoff: time.nullable(),
+    sameDayPrepMinutes: wholeNumber('Same-day preparation time', 0, 720),
+    isClosedOnSundays: z.boolean('Closed on Sundays should be true or false'),
     legalName: optionalText('Legal name', 100),
     registeredAddress: optionalText('Registered address', 250),
     gstin: createGstinSchema(

@@ -31,6 +31,7 @@ import type {
   ReportFormat,
   ReportParams,
   SalesReport,
+  SavedAddress,
   UpdateCustomerPayload,
   UpdateOperatorPayload,
   UpdateOrderStatusPayload,
@@ -38,7 +39,6 @@ import type {
   UpdateProductPayload,
   UpdateStorePayload,
 } from '../types/adminTypes';
-import type { Address } from '../types/types';
 
 export async function fetchDashboard(): Promise<Dashboard> {
   const { data } = await api.get('/admin/dashboard');
@@ -226,7 +226,9 @@ export async function fetchCustomer(customerId: string): Promise<Customer> {
   return data.data;
 }
 
-export async function fetchSavedAddresses(phone: string): Promise<Address[]> {
+export async function fetchSavedAddresses(
+  phone: string,
+): Promise<SavedAddress[]> {
   const { data } = await api.get('/admin/savedAddresses', {
     params: { phone },
   });

@@ -15,6 +15,7 @@ import {
 import OrderForm from './OrderForm';
 import PaymentFields from './PaymentFields';
 import { useCreateStaffOrder } from './useCreateStaffOrder';
+import { useFilledCharge } from './useStandardCharge';
 
 type PaidNow = 'NO' | 'FULL' | 'PART';
 
@@ -26,7 +27,7 @@ export default function NewOrderForm({ customer }: NewOrderFormProps) {
   const navigate = useNavigate();
   const { createStaffOrder, isCreating } = useCreateStaffOrder();
   const [requestId] = useState(() => crypto.randomUUID());
-  const [values, setValues] = useState(() => ({
+  const [formValues, setFormValues] = useState(() => ({
     ...getEmptyOrder(),
     ...(customer && fillCustomer(customer, [])),
   }));
@@ -36,6 +37,7 @@ export default function NewOrderForm({ customer }: NewOrderFormProps) {
     method: 'UPI',
     reference: '',
   });
+  const values = useFilledCharge(formValues);
   const { total } = getOrderTotals(values);
   const paymentValues =
     paidNow === 'FULL' ? { ...payment, amount: String(total) } : payment;
@@ -62,7 +64,7 @@ export default function NewOrderForm({ customer }: NewOrderFormProps) {
       values={values}
       lockedCustomer={customer}
       onChange={(newValues) =>
-        setValues((current) => ({ ...current, ...newValues }))
+        setFormValues((current) => ({ ...current, ...newValues }))
       }
       onSubmit={handleSubmit}
       isSaving={isCreating}

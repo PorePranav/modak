@@ -1,4 +1,5 @@
 import type {
+  Address,
   BlockedDate,
   DeliveryFeeTier,
   FulfilmentType,
@@ -12,6 +13,10 @@ import type {
   ProductUnit,
   User,
 } from './types';
+
+export type SavedAddress = Address & {
+  deliveryFee: number | null;
+};
 
 export type StaffOrderSource = 'PHONE' | 'WHATSAPP' | 'WALK_IN';
 
@@ -392,6 +397,9 @@ type StoreSettings = {
   minLeadDays: number;
   opensAt: string;
   closesAt: string;
+  sameDayCutoff: string | null;
+  sameDayPrepMinutes: number;
+  isClosedOnSundays: boolean;
   legalName: string | null;
   registeredAddress: string | null;
   gstin: string | null;

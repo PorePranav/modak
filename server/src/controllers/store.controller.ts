@@ -53,6 +53,9 @@ export const getStore = catchAsync(
         deliveryFeePerKm: settings.deliveryFeePerKm,
         opensAt: settings.opensAt,
         closesAt: settings.closesAt,
+        sameDayCutoff: settings.sameDayCutoff,
+        sameDayPrepMinutes: settings.sameDayPrepMinutes,
+        isClosedOnSundays: settings.isClosedOnSundays,
         legalName: settings.legalName,
         registeredAddress: settings.registeredAddress,
         fssaiNumber: settings.fssaiNumber,
@@ -127,6 +130,15 @@ export const updateStoreSettings = catchAsync(
       )
         throw new AppError(
           'Retail and wholesale invoices need different prefixes',
+          400,
+        );
+
+      if (
+        newSettings.sameDayCutoff &&
+        newSettings.sameDayCutoff > newSettings.closesAt
+      )
+        throw new AppError(
+          'The same-day cutoff cannot be after closing time',
           400,
         );
 

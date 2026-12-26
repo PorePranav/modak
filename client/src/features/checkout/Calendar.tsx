@@ -1,19 +1,20 @@
 import DatePicker from 'react-datepicker';
 
 import '../../styles/datepicker.css';
-import type { BlockedDate } from '../../types/types';
+import type { Store } from '../../types/types';
 import { fromDateOnly, toDateOnly } from '../../utils/dates';
+import { isClosedOn } from '../store/storeDates';
 
 type CalendarProps = {
   requestedDate: string;
-  blockedDates: BlockedDate[];
-  earliestDate: Date;
+  store: Store;
+  earliestDate: string;
   onChange: (requestedDate: string) => void;
 };
 
 export default function Calendar({
   requestedDate,
-  blockedDates,
+  store,
   earliestDate,
   onChange,
 }: CalendarProps) {
@@ -23,9 +24,9 @@ export default function Calendar({
       fixedHeight
       selected={requestedDate ? fromDateOnly(requestedDate) : null}
       onChange={(date: Date | null) => onChange(date ? toDateOnly(date) : '')}
-      minDate={earliestDate}
-      excludeDates={blockedDates.map(({ date }) => fromDateOnly(date))}
-      openToDate={requestedDate ? fromDateOnly(requestedDate) : earliestDate}
+      minDate={fromDateOnly(earliestDate)}
+      filterDate={(date: Date) => !isClosedOn(store, toDateOnly(date))}
+      openToDate={fromDateOnly(requestedDate || earliestDate)}
       formatWeekDay={(day: string) => day.substring(0, 2)}
     />
   );

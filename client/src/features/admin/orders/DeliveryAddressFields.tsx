@@ -1,40 +1,20 @@
 import { inputClass, labelClass } from '../../../styles/classes';
-import type { Address } from '../../../types/types';
 import ChoiceCard from '../../../ui/ChoiceCard';
 import { useSavedAddresses } from '../customers/useSavedAddresses';
 import type { ChangeOrderForm, OrderFormValues } from './orderFormValues';
+import { findChosenAddress, toAddressValues } from './savedAddressValues';
 
 type DeliveryAddressFieldsProps = {
   values: OrderFormValues;
   onChange: ChangeOrderForm;
 };
 
-const toAddressValues = ({
-  flatNumber,
-  buildingName,
-  roadName,
-  area,
-  postalCode,
-}: Address) => ({
-  address: [flatNumber, buildingName, roadName].join(', '),
-  area,
-  postalCode,
-});
-
 export default function DeliveryAddressFields({
   values,
   onChange,
 }: DeliveryAddressFieldsProps) {
   const { savedAddresses } = useSavedAddresses(values.contactPhone);
-  const chosenId = savedAddresses.find((savedAddress) => {
-    const { address, area, postalCode } = toAddressValues(savedAddress);
-
-    return (
-      address === values.address &&
-      area === values.area &&
-      postalCode === values.postalCode
-    );
-  })?.id;
+  const chosenId = findChosenAddress(savedAddresses, values)?.id;
 
   return (
     <>
@@ -52,7 +32,9 @@ export default function DeliveryAddressFields({
                 name="savedAddress"
                 title={savedAddress.fullName}
                 checked={savedAddress.id === chosenId}
-                onSelect={() => onChange(addressValues)}
+                onSelect={() =>
+                  onChange({ ...addressValues, isChargeTyped: false })
+                }
               >
                 {addressValues.address}, {addressValues.area}{' '}
                 {addressValues.postalCode}
@@ -67,7 +49,14 @@ export default function DeliveryAddressFields({
             name="savedAddress"
             title="Another address"
             checked={!chosenId}
-            onSelect={() => onChange({ address: '', area: '', postalCode: '' })}
+            onSelect={() =>
+              onChange({
+                address: '',
+                area: '',
+                postalCode: '',
+                isChargeTyped: false,
+              })
+            }
           />
         </fieldset>
       )}

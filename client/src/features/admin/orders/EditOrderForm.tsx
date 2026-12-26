@@ -6,6 +6,7 @@ import type { AdminOrderDetails } from '../../../types/adminTypes';
 import { toOrderForm, toOrderPayload } from './orderFormValues';
 import OrderForm from './OrderForm';
 import { useEditStaffOrder } from './useEditStaffOrder';
+import { useFilledCharge } from './useStandardCharge';
 
 type EditOrderFormProps = {
   order: AdminOrderDetails;
@@ -15,7 +16,8 @@ export default function EditOrderForm({ order }: EditOrderFormProps) {
   const navigate = useNavigate();
   const { editStaffOrder, isEditing } = useEditStaffOrder();
   const [savedValues] = useState(() => toOrderForm(order));
-  const [values, setValues] = useState(savedValues);
+  const [formValues, setFormValues] = useState(savedValues);
+  const values = useFilledCharge(formValues);
   const [updatedAt] = useState(order.updatedAt);
   const orderPath = `/admin/orders/${order.id}`;
 
@@ -37,7 +39,7 @@ export default function EditOrderForm({ order }: EditOrderFormProps) {
       values={values}
       savedValues={savedValues}
       onChange={(newValues) =>
-        setValues((current) => ({ ...current, ...newValues }))
+        setFormValues((current) => ({ ...current, ...newValues }))
       }
       onSubmit={handleSubmit}
       isSaving={isEditing}

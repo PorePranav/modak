@@ -9,18 +9,15 @@ import AppError from '../utils/AppError';
 import catchAsync from '../utils/catchAsync';
 import { calculateGst, sumGst } from '../utils/gstUtils';
 import { issueInvoice } from '../utils/invoiceUtils';
-import { formatDate } from '../utils/pdfUtils';
 import { isUniqueConstraintError } from '../utils/prismaErrors';
 import {
+  checkOrderNotice,
   checkStoreAcceptsOrder,
   getDeliveryCharge,
   getStoreSettings,
   getSubtotal,
 } from '../utils/storeUtils';
-import {
-  getEarliestOrderDate,
-  getRazorpayInstance,
-} from '../utils/utilFunctions';
+import { getRazorpayInstance } from '../utils/utilFunctions';
 import {
   FulfilmentType,
   OrderStatus,
@@ -288,15 +285,7 @@ export const createOrder = catchAsync(
         ({ productOption }) => productOption.product.minLeadDays,
       ),
     );
-    const earliestDate = getEarliestOrderDate(minLeadDays, settings.closesAt);
-
-    if (requestedDate < earliestDate)
-      return next(
-        new AppError(
-          `Please choose ${formatDate(earliestDate)} or a later date`,
-          400,
-        ),
-      );
+    await checkOrderNotice(settings, requestedDate, minLeadDays);
 
     const subtotal = getSubtotal(fetchedCart.items);
     const fulfilmentDetails = await getFulfilmentDetails(

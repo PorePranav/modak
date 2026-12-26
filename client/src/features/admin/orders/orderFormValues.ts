@@ -7,10 +7,9 @@ import type {
   StaffPayment,
   StaffPaymentMethod,
 } from '../../../types/adminTypes';
-import type { FulfilmentType, Product, Store } from '../../../types/types';
+import type { FulfilmentType, Product } from '../../../types/types';
 import {
   addDays,
-  formatDate,
   formatDays,
   fromDateOnly,
   getTodayInIndia,
@@ -38,6 +37,7 @@ export type OrderFormValues = {
   area: string;
   postalCode: string;
   deliveryCharge: string;
+  isChargeTyped: boolean;
   discount: string;
   discountType: 'RUPEES' | 'PERCENT';
   notes: string;
@@ -59,6 +59,7 @@ export function getEmptyOrder(): OrderFormValues {
     area: '',
     postalCode: '',
     deliveryCharge: '',
+    isChargeTyped: false,
     discount: '',
     discountType: 'RUPEES',
     notes: '',
@@ -83,6 +84,7 @@ export function toOrderForm(order: AdminOrder): OrderFormValues {
     area: deliveryAddress?.area ?? '',
     postalCode: deliveryAddress?.postalCode ?? '',
     deliveryCharge: toInput(order.deliveryCharge),
+    isChargeTyped: order.fulfilmentType === 'DELIVERY',
     discount:
       order.customerType === 'WHOLESALE' ? '' : toInput(order.discountAmount),
     discountType: 'RUPEES',
@@ -118,6 +120,7 @@ export function fillCustomer(
     address: customer.address ?? '',
     area: customer.area ?? '',
     postalCode: customer.postalCode ?? '',
+    isChargeTyped: false,
   };
 }
 
@@ -201,7 +204,6 @@ export function toOrderPayload(values: OrderFormValues): StaffOrderPayload {
 export function getDateWarnings(
   { items, requestedDate }: OrderFormValues,
   products: Product[],
-  store?: Store,
 ) {
   if (!requestedDate) return [];
 
@@ -213,23 +215,11 @@ export function getDateWarnings(
         items.some(({ productOptionId }) => productOptionId === id),
       ),
   );
-  const blockedDate = store?.blockedDates.find(
-    ({ date }) => date.slice(0, 10) === requestedDate,
-  );
 
-  return [
-    ...shortNotice.map(
-      ({ name, minLeadDays }) =>
-        `${name} needs ${formatDays(minLeadDays)} of notice. Check with the kitchen.`,
-    ),
-    ...(blockedDate
-      ? [
-          `${formatDate(requestedDate)} is a blocked date${
-            blockedDate.reason ? `: ${blockedDate.reason}` : ''
-          }.`,
-        ]
-      : []),
-  ];
+  return shortNotice.map(
+    ({ name, minLeadDays }) =>
+      `${name} needs ${formatDays(minLeadDays)} of notice. Check with the kitchen.`,
+  );
 }
 
 export type PaymentValues = {

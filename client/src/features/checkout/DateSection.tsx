@@ -6,12 +6,15 @@ import Skeleton from '../../ui/Skeleton';
 import {
   formatDate,
   formatDays,
-  getEarliestOrderDate,
-  toDateOnly,
+  getTodayInIndia,
+  isSunday,
 } from '../../utils/dates';
 import { getLongestNoticeProducts, getMinLeadDays } from '../cart/cartUi';
+import { getEarliestOpenDate } from '../store/storeDates';
 import { useStore } from '../store/useStore';
 import CheckoutSection from './CheckoutSection';
+import SameDayNotice from './SameDayNotice';
+import TodayNotice from './TodayNotice';
 
 const Calendar = lazy(() => import('./Calendar'));
 
@@ -29,10 +32,13 @@ export default function DateSection({
   onChange,
 }: DateSectionProps) {
   const { store, error, refetch } = useStore();
-  const blockedDates = store?.blockedDates ?? [];
+  const blockedDates =
+    store?.blockedDates.filter(
+      ({ date }) => !store.isClosedOnSundays || !isSunday(date),
+    ) ?? [];
   const minLeadDays = store ? getMinLeadDays(items, store) : 0;
   const slowProducts = store ? getLongestNoticeProducts(items, store) : [];
-  const earliestDate = getEarliestOrderDate(minLeadDays, store?.closesAt);
+  const earliestDate = store && getEarliestOpenDate(store, minLeadDays);
   const noun = fulfilmentType === 'PICKUP' ? 'Pickup' : 'Delivery';
 
   return (
@@ -40,17 +46,23 @@ export default function DateSection({
       <p className="mb-4 text-muted">
         {slowProducts.length > 0 &&
           `${slowProducts.join(' and ')} ${slowProducts.length === 1 ? 'needs' : 'need'} ${formatDays(minLeadDays)} of notice. `}
-        {store &&
-          `The earliest date is ${formatDate(toDateOnly(earliestDate))}.`}
+        {earliestDate && `The earliest date is ${formatDate(earliestDate)}.`}
       </p>
+      {store && earliestDate && minLeadDays === 0 && (
+        <SameDayNotice
+          store={store}
+          fulfilmentType={fulfilmentType}
+          earliestDate={earliestDate}
+        />
+      )}
       <div className="min-h-89.5">
-        {store ? (
+        {store && earliestDate ? (
           <Suspense
             fallback={<Skeleton className="h-89.5 max-w-90 rounded-3xl" />}
           >
             <Calendar
               requestedDate={requestedDate}
-              blockedDates={blockedDates}
+              store={store}
               earliestDate={earliestDate}
               onChange={onChange}
             />
@@ -81,6 +93,9 @@ export default function DateSection({
           ? `${noun} on ${formatDate(requestedDate)}`
           : 'No date chosen yet'}
       </p>
+      {store && requestedDate === getTodayInIndia() && (
+        <TodayNotice store={store} fulfilmentType={fulfilmentType} />
+      )}
     </CheckoutSection>
   );
 }

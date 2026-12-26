@@ -5,7 +5,6 @@ import { cardClass, primaryButton } from '../../../styles/classes';
 import type { Customer } from '../../../types/adminTypes';
 import ChipGroup from '../../../ui/ChipGroup';
 import { useAllProducts } from '../../products/useAllProducts';
-import { useStore } from '../../store/useStore';
 import { staffOrderSources } from './adminOrderUi';
 import CustomerFields from './CustomerFields';
 import FulfilmentFields from './FulfilmentFields';
@@ -41,7 +40,6 @@ export default function OrderForm({
   children,
 }: OrderFormProps) {
   const { products, isPending } = useAllProducts('');
-  const { store } = useStore();
   const isWholesale = values.customerType === 'WHOLESALE';
   const [savedItems] = useState(savedValues?.items ?? []);
 
@@ -93,7 +91,7 @@ export default function OrderForm({
         <FulfilmentFields
           values={values}
           savedDate={savedValues?.requestedDate}
-          warnings={getDateWarnings(values, products, store)}
+          warnings={getDateWarnings(values, products)}
           onChange={onChange}
         />
       </div>

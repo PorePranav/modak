@@ -16,6 +16,11 @@ import { useDeliveryFee } from '../features/checkout/useDeliveryFee';
 import { usePlaceOrder } from '../features/checkout/usePlaceOrder';
 import PolicyLink from '../features/policies/PolicyLink';
 import StoreNotice from '../features/store/StoreNotice';
+import {
+  getEarliestOpenDate,
+  isClosedOn,
+  isPastCutoff,
+} from '../features/store/storeDates';
 import { useStore } from '../features/store/useStore';
 import PageLayout from '../styles/PageLayout';
 import { cardClass, pageTitleClass, primaryButton } from '../styles/classes';
@@ -25,7 +30,6 @@ import EmptyState from '../ui/EmptyState';
 import ErrorMessage from '../ui/ErrorMessage';
 import PriceRow from '../ui/PriceRow';
 import { formatAmount } from '../utils/currency';
-import { getEarliestOrderDate, toDateOnly } from '../utils/dates';
 
 export default function Checkout() {
   const { user } = useUser();
@@ -37,15 +41,15 @@ export default function Checkout() {
   const [fulfilmentType, setFulfilmentType] =
     useState<FulfilmentType>('PICKUP');
   const [chosenDate, setChosenDate] = useState('');
+  const minLeadDays = store && cart ? getMinLeadDays(cart.items, store) : 0;
+  const earliestDate = store ? getEarliestOpenDate(store, minLeadDays) : '';
   const isDateOpen =
-    store &&
-    cart &&
-    chosenDate >=
-      toDateOnly(
-        getEarliestOrderDate(getMinLeadDays(cart.items, store), store.closesAt),
-      ) &&
-    !store.blockedDates.some(({ date }) => date === chosenDate);
-  const requestedDate = isDateOpen ? chosenDate : '';
+    store && chosenDate >= earliestDate && !isClosedOn(store, chosenDate);
+  const nextOpenDate =
+    store && !chosenDate && minLeadDays === 0 && isPastCutoff(store)
+      ? earliestDate
+      : '';
+  const requestedDate = isDateOpen ? chosenDate : nextOpenDate;
   const [savedContact, setContact] = useState<PickupContact>();
   const contact = savedContact ?? {
     contactName: user?.name ?? '',

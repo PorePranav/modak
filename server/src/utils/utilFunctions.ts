@@ -148,6 +148,15 @@ export const calculateDeliveryDistance = async (
 
 export const toDateOnly = (date: Date) => date.toISOString().slice(0, 10);
 
+export const isSunday = (date: Date) => date.getUTCDay() === 0;
+
+export const formatTime = (time: string): string => {
+  const [hours, minutes] = time.split(':').map(Number);
+  const suffix = hours < 12 ? 'AM' : 'PM';
+
+  return `${hours % 12 || 12}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''} ${suffix}`;
+};
+
 export const getTodayInIndia = (now = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
 
@@ -161,14 +170,14 @@ const getTimeInIndia = (now: Date): string =>
 
 export const getEarliestOrderDate = (
   minLeadDays: number,
-  closesAt?: string,
+  sameDayCutoff?: string,
   now = new Date(),
 ): Date => {
-  const isClosedToday =
-    minLeadDays === 0 && closesAt && getTimeInIndia(now) >= closesAt;
+  const isTooLateForToday =
+    minLeadDays === 0 && sameDayCutoff && getTimeInIndia(now) >= sameDayCutoff;
   const earliestDate = new Date(getTodayInIndia(now));
   earliestDate.setUTCDate(
-    earliestDate.getUTCDate() + (isClosedToday ? 1 : minLeadDays),
+    earliestDate.getUTCDate() + (isTooLateForToday ? 1 : minLeadDays),
   );
 
   return earliestDate;
