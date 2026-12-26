@@ -1,60 +1,54 @@
-import bcrypt from 'bcryptjs';
 import { Request, Response, NextFunction } from 'express';
 
 import AppError from '../utils/AppError';
 import { clearTokenCookie, createSendToken } from '../utils/authUtils';
 import catchAsync from '../utils/catchAsync';
+import {
+  consumeLoginCode,
+  createLoginCode,
+  findUserByEmail,
+} from '../utils/loginCodeUtils';
 import { prisma } from '../lib/prisma';
 import { UserRole } from '../generated/prisma/enums';
+import type {
+  LoginCodeInput,
+  LoginInput,
+  UpdateMeInput,
+} from '../validators/auth.validations';
 
-export const signupUser = catchAsync(
+export const sendLoginCode = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { name, email, password, confirmPassword } = req.body;
+    const { email } = req.body as LoginCodeInput;
 
-    if (password != confirmPassword)
-      return next(new AppError('Passwords do not match', 400));
+    const loginCodeId = await createLoginCode(email);
 
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    const newUser = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        role: UserRole.CUSTOMER,
-        cart: { create: {} },
-      },
+    res.status(201).json({
+      status: 'success',
+      data: { loginCodeId },
     });
-
-    const { password: _password, ...sanitizedUser } = newUser;
-
-    createSendToken(sanitizedUser, 201, res);
   },
 );
 
 export const loginUser = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { email, password } = req.body;
+    const { loginCodeId, code } = req.body as LoginInput;
 
-    const user = await prisma.user.findFirst({
-      where: { email },
-    });
+    const email = await consumeLoginCode(loginCodeId, code);
+    const existingUser = await findUserByEmail(email);
 
-    const doesPasswordMatch = user
-      ? await bcrypt.compare(password, user.password)
-      : false;
-
-    if (!user || !doesPasswordMatch)
-      return next(new AppError('Invalid credentials', 401));
-
-    if (!user.isActive)
+    if (existingUser && !existingUser.isActive)
       return next(
         new AppError('This account is turned off. Please ask the owner', 403),
       );
 
-    const { password: _password, ...sanitizedUser } = user;
+    const user = await prisma.user.upsert({
+      where: existingUser ? { id: existingUser.id } : { email },
+      update: {},
+      create: { email, role: UserRole.CUSTOMER, cart: { create: {} } },
+      select: { id: true, name: true, email: true, role: true },
+    });
 
-    createSendToken(sanitizedUser, 200, res);
+    createSendToken(user, 200, res);
   },
 );
 
@@ -79,6 +73,23 @@ export const getMe = catchAsync(
     res.status(200).json({
       status: 'success',
       data: fetchedUser,
+    });
+  },
+);
+
+export const updateMe = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const { name } = req.body as UpdateMeInput;
+
+    const updatedUser = await prisma.user.update({
+      where: { id: req.user!.id },
+      data: { name },
+      select: { id: true, name: true, email: true, role: true },
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: updatedUser,
     });
   },
 );

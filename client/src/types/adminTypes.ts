@@ -28,7 +28,7 @@ export type StaffPaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER';
 
 export type PaymentMethod = 'RAZORPAY' | StaffPaymentMethod;
 
-type StaffName = Pick<User, 'name'>;
+type StaffName = { name: string };
 
 export type AdminOrder = Omit<Order, 'deliveryAddress' | 'orderItems'> & {
   source: OrderSource;
@@ -232,18 +232,20 @@ export type UpdateCustomerPayload = {
   newCustomerData: CustomerPayload;
 };
 
-export type Operator = Pick<User, 'id' | 'name' | 'email'> & {
+export type Operator = StaffName & {
+  id: string;
+  email: string;
   isActive: boolean;
   createdAt: string;
 };
 
-export type CreateOperatorPayload = Pick<User, 'name' | 'email'> & {
-  password: string;
+export type CreateOperatorPayload = StaffName & {
+  email: string;
 };
 
 export type UpdateOperatorPayload = {
   operatorId: string;
-  newOperatorData: { password?: string; isActive?: boolean };
+  newOperatorData: Partial<CreateOperatorPayload> & { isActive?: boolean };
 };
 
 export type AdminProductParams = {

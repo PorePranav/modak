@@ -578,9 +578,10 @@ export const expirePendingOrders = catchAsync(
       take: PENDING_ORDER_BATCH_SIZE,
     });
 
-    await prisma.rateLimit.deleteMany({
-      where: { expiresAt: { lt: new Date() } },
-    });
+    const isExpired = { expiresAt: { lt: new Date() } };
+
+    await prisma.rateLimit.deleteMany({ where: isExpired });
+    await prisma.loginCode.deleteMany({ where: isExpired });
 
     const counts = { expired: 0, confirmed: 0, skipped: 0 };
 

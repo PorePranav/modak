@@ -112,7 +112,7 @@ export default function AdminLayout() {
             className="flex items-center gap-3 text-lg font-extrabold"
           >
             <Logo alt="" className="h-12 rounded-lg" />
-            {isAdmin ? 'Admin' : user.name.split(' ')[0]}
+            {isAdmin ? 'Admin' : (user.name?.split(' ')[0] ?? 'Operator')}
           </Link>
           <div className="ml-auto flex items-center">
             {isAdmin && (

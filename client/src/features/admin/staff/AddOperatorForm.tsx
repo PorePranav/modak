@@ -6,10 +6,9 @@ import {
   labelClass,
   primaryButton,
 } from '../../../styles/classes';
-import PasswordInput from '../../../ui/PasswordInput';
 import { useCreateOperator } from './useCreateOperator';
 
-const emptyForm = { name: '', email: '', password: '' };
+const emptyForm = { name: '', email: '' };
 
 export default function AddOperatorForm() {
   const { createOperator, isCreating } = useCreateOperator();
@@ -44,7 +43,7 @@ export default function AddOperatorForm() {
       </div>
       <div className="space-y-1.5">
         <label htmlFor="email" className={labelClass}>
-          Email, used to log in
+          Email, where their login codes are sent
         </label>
         <input
           type="email"
@@ -54,20 +53,6 @@ export default function AddOperatorForm() {
           value={values.email}
           onChange={(e) => setValues({ ...values, email: e.target.value })}
           className={inputClass}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <label htmlFor="password" className={labelClass}>
-          Password (8 to 20 characters)
-        </label>
-        <PasswordInput
-          id="password"
-          required
-          minLength={8}
-          maxLength={20}
-          autoComplete="new-password"
-          value={values.password}
-          onChange={(e) => setValues({ ...values, password: e.target.value })}
         />
       </div>
       <button type="submit" disabled={isCreating} className={primaryButton}>

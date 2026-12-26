@@ -51,12 +51,28 @@ export const apiLimiter = rateLimit({
   ),
 });
 
-export const loginLimiter = createSharedLimiter({
-  name: 'login',
+export const loginCodeLimiter = createSharedLimiter({
+  name: 'loginCode',
   minutes: 15,
-  limit: 10,
-  message: 'Too many login attempts. Please try again in 15 minutes',
-  keyGenerator: (req) => `${getIpKey(req)}:${req.body.email.toLowerCase()}`,
+  limit: 5,
+  message: 'Too many codes requested. Please try again in 15 minutes',
+  keyGenerator: (req) => `${getIpKey(req)}:${req.body.email}`,
+});
+
+export const loginCodeEmailLimiter = createSharedLimiter({
+  name: 'loginCodeEmail',
+  minutes: 24 * 60,
+  limit: 20,
+  message: 'Too many codes requested for this email. Please try again tomorrow',
+  keyGenerator: (req) => req.body.email,
+});
+
+export const loginCodeIpLimiter = createSharedLimiter({
+  name: 'loginCodeIp',
+  minutes: 15,
+  limit: 30,
+  message: 'Too many codes requested. Please try again in 15 minutes',
+  keyGenerator: getIpKey,
 });
 
 export const loginIpLimiter = createSharedLimiter({
@@ -64,14 +80,6 @@ export const loginIpLimiter = createSharedLimiter({
   minutes: 15,
   limit: 100,
   message: 'Too many login attempts. Please try again in 15 minutes',
-  keyGenerator: getIpKey,
-});
-
-export const signupLimiter = createSharedLimiter({
-  name: 'signup',
-  minutes: 60,
-  limit: 20,
-  message: 'Too many new accounts from this network. Please try again later',
   keyGenerator: getIpKey,
 });
 

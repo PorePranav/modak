@@ -16,7 +16,7 @@ const ProtectedRoute = () => {
       </PageLayout>
     );
 
-  if (!isPending && !user) {
+  if (!isPending && !user?.name) {
     return (
       <Navigate to="/login" replace state={{ from: `${pathname}${search}` }} />
     );

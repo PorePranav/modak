@@ -1,89 +1,85 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
 
-import { inputClass, labelClass, primaryButton } from '../../styles/classes';
-import PasswordInput from '../../ui/PasswordInput';
+import PolicyLink from '../policies/PolicyLink';
 import AuthCard from './AuthCard';
+import CodeForm from './CodeForm';
+import EmailForm from './EmailForm';
+import NameForm from './NameForm';
+import {
+  readPendingLogin,
+  savePendingLogin,
+  type PendingLogin,
+} from './pendingLogin';
 import { getLandingPath, useAuthRedirect } from './useAuthRedirect';
-import { useLogin } from './useLogin';
 import { useUser } from './useUser';
 
 export default function Login() {
   const { user } = useUser();
-  const { login, isPending } = useLogin();
-  const { from, pendingItem, state } = useAuthRedirect();
+  const { from, pendingItem } = useAuthRedirect();
+  const [pendingLogin, setPendingLogin] = useState(readPendingLogin);
+  const [email, setEmail] = useState(pendingLogin?.email ?? '');
 
-  const [formData, setFormData] = useState({ email: '', password: '' });
+  if (user && !user.name)
+    return (
+      <AuthCard title="What is your name?">
+        <NameForm />
+      </AuthCard>
+    );
 
   if (user) return <Navigate to={getLandingPath(user, from)} replace />;
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    login(formData);
+  function changePendingLogin(newPendingLogin: PendingLogin | null) {
+    savePendingLogin(newPendingLogin);
+    setPendingLogin(newPendingLogin);
   }
 
-  function handleChange(e: ChangeEvent<HTMLInputElement>) {
-    const { id, value } = e.target;
-
-    setFormData((prev) => ({ ...prev, [id]: value }));
-  }
+  if (pendingLogin)
+    return (
+      <AuthCard
+        title="Check your email"
+        message={`Enter the 6-digit code we sent to ${pendingLogin.email}`}
+        footer={
+          <button
+            type="button"
+            onClick={() => changePendingLogin(null)}
+            className="font-bold text-primary underline-offset-4 hover:underline"
+          >
+            Use a different email
+          </button>
+        }
+      >
+        <CodeForm pendingLogin={pendingLogin} onCodeSent={changePendingLogin} />
+      </AuthCard>
+    );
 
   return (
     <AuthCard
-      title="Log in"
-      message={pendingItem && 'Log in and we will add your item to the cart.'}
+      title="Log in or sign up"
+      message={
+        pendingItem
+          ? 'Enter your email and we will add your item to the cart.'
+          : 'Enter your email and we will send you a code. No password needed.'
+      }
       footer={
-        <>
-          New here?{' '}
-          <Link
-            viewTransition
-            to="/signup"
-            state={state}
-            replace
-            className="font-bold text-primary underline-offset-4 hover:underline"
-          >
-            Create an account
-          </Link>
-        </>
+        <span className="block text-sm">
+          By continuing, you confirm that you are 18 or older and agree to our{' '}
+          <PolicyLink to="/terms" newTab>
+            terms
+          </PolicyLink>{' '}
+          and{' '}
+          <PolicyLink to="/privacy" newTab>
+            privacy policy
+          </PolicyLink>
+          .
+        </span>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="email" className={labelClass}>
-            Email
-          </label>
-          <input
-            type="email"
-            id="email"
-            autoComplete="email"
-            required
-            value={formData.email}
-            onChange={handleChange}
-            className={inputClass}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label htmlFor="password" className={labelClass}>
-            Password
-          </label>
-          <PasswordInput
-            id="password"
-            autoComplete="current-password"
-            required
-            value={formData.password}
-            onChange={handleChange}
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={isPending}
-          className={`${primaryButton} w-full`}
-        >
-          {isPending ? 'Logging in...' : 'Log in'}
-        </button>
-      </form>
+      <EmailForm
+        email={email}
+        onEmailChange={setEmail}
+        onCodeSent={changePendingLogin}
+      />
     </AuthCard>
   );
 }

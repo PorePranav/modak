@@ -1,7 +1,7 @@
 import { secondaryButton } from '../../../styles/classes';
 import type { Operator } from '../../../types/adminTypes';
 import Modal from '../../../ui/Modal';
-import ResetPasswordForm from './ResetPasswordForm';
+import EditOperatorForm from './EditOperatorForm';
 import { useUpdateOperator } from './useUpdateOperator';
 
 type OperatorRowProps = {
@@ -25,13 +25,17 @@ export default function OperatorRow({ operator }: OperatorRowProps) {
       </div>
       <div className="flex flex-wrap gap-3">
         <Modal>
-          <Modal.Open opens="password">
-            <button type="button" className={secondaryButton}>
-              Reset password
+          <Modal.Open opens="edit">
+            <button
+              type="button"
+              aria-label={`Edit ${name}`}
+              className={secondaryButton}
+            >
+              Edit
             </button>
           </Modal.Open>
-          <Modal.Window name="password" label={`Reset password for ${name}`}>
-            <ResetPasswordForm operator={operator} />
+          <Modal.Window name="edit" label={`Edit ${name}`}>
+            <EditOperatorForm operator={operator} />
           </Modal.Window>
         </Modal>
         <button

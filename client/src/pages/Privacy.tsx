@@ -16,9 +16,8 @@ export default function Privacy() {
       <PolicySection title="What we collect and why">
         <ul>
           <li>
-            <strong>Account:</strong> your name, email and password, to log you
-            in. We store the password only in a scrambled form that we cannot
-            read.
+            <strong>Account:</strong> your name, and your email, to log you in
+            with a code we send to it. We do not use or store passwords.
           </li>
           <li>
             <strong>Delivery addresses:</strong> the name, mobile number,
@@ -63,6 +62,10 @@ export default function Privacy() {
           <li>
             <strong>Razorpay</strong> gets your name, email, mobile number and
             order amount to take the payment.
+          </li>
+          <li>
+            <strong>Our email service, Resend,</strong> gets your email address
+            to send you login codes.
           </li>
           <li>
             <strong>Map services</strong> based on OpenStreetMap show the

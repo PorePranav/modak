@@ -9,15 +9,12 @@ datasource db {
 }
 
 model User {
-  id                          String    @id @default(cuid())
-  name                        String
-  email                       String    @unique
-  password                    String
-  passwordResetToken          String?
-  passwordChangedAt           DateTime?
-  passwordResetTokenExpiresAt DateTime?
-  role                        UserRole  @default(CUSTOMER)
-  isActive                    Boolean   @default(true)
+  id          String    @id @default(cuid())
+  name        String?
+  email       String    @unique
+  role        UserRole  @default(CUSTOMER)
+  isActive    Boolean   @default(true)
+  loggedOutAt DateTime?
 
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
@@ -338,6 +335,18 @@ model RateLimit {
   key       String   @id
   hits      Int
   expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model LoginCode {
+  id        String   @id @default(cuid())
+  email     String
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
 
   @@index([expiresAt])
 }

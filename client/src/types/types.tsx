@@ -6,19 +6,14 @@ export type UserRole = 'ADMIN' | 'OPERATOR' | 'CUSTOMER';
 
 export type User = {
   id: string;
-  name: string;
+  name: string | null;
   email: string;
   role: UserRole;
 };
 
 export type LoginPayload = {
-  email: string;
-  password: string;
-};
-
-export type SignupPayload = LoginPayload & {
-  name: string;
-  confirmPassword: string;
+  loginCodeId: string;
+  code: string;
 };
 
 export type ProductCategory =

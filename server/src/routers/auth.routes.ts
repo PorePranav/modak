@@ -4,34 +4,44 @@ import {
   getMe,
   loginUser,
   logoutUser,
-  signupUser,
+  sendLoginCode,
+  updateMe,
 } from '../controllers/auth.controller';
 import { protectRoute } from '../utils/authUtils';
 import {
+  loginCodeEmailLimiter,
+  loginCodeIpLimiter,
+  loginCodeLimiter,
   loginIpLimiter,
-  loginLimiter,
-  signupLimiter,
 } from '../utils/rateLimiters';
 import { validateRequest } from '../utils/utilFunctions';
-import { loginSchema, signupSchema } from '../validators/auth.validations';
+import {
+  loginCodeSchema,
+  loginSchema,
+  updateMeSchema,
+} from '../validators/auth.validations';
 
 const router = Router();
 
 router.post(
-  '/signup',
-  validateRequest({ body: signupSchema }),
-  signupLimiter,
-  signupUser,
+  '/loginCode',
+  validateRequest({ body: loginCodeSchema }),
+  loginCodeIpLimiter,
+  loginCodeLimiter,
+  loginCodeEmailLimiter,
+  sendLoginCode,
 );
 router.post(
   '/login',
   validateRequest({ body: loginSchema }),
   loginIpLimiter,
-  loginLimiter,
   loginUser,
 );
 router.post('/logout', logoutUser);
 
-router.get('/me', protectRoute, getMe);
+router
+  .route('/me')
+  .get(protectRoute, getMe)
+  .patch(protectRoute, validateRequest({ body: updateMeSchema }), updateMe);
 
 export default router;

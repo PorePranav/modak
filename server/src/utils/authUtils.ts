@@ -46,30 +46,22 @@ export const createSendToken = (
     ...getCookieOptions(),
   };
 
-  const {
-    passwordResetToken: _passwordResetToken,
-    passwordChangedAt: _passwordChangedAt,
-    passwordResetTokenExpiresAt: _passwordResetTokenExpiresAt,
-    ...userData
-  } = user;
-
   res.cookie('jwt', token, cookieOptions).status(statusCode).json({
     status: 'success',
-    data: userData,
+    data: user,
   });
 };
 
 const checkStaffAccount = async ({ id, role, iat = 0 }: CustomJwtPayload) => {
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { role: true, isActive: true, passwordChangedAt: true },
+    select: { role: true, isActive: true, loggedOutAt: true },
   });
 
-  const isPasswordNewer =
-    user?.passwordChangedAt &&
-    Math.floor(user.passwordChangedAt.getTime() / 1000) > iat;
+  const wasLoggedOut =
+    user?.loggedOutAt && Math.floor(user.loggedOutAt.getTime() / 1000) > iat;
 
-  if (!user?.isActive || user.role !== role || isPasswordNewer)
+  if (!user?.isActive || user.role !== role || wasLoggedOut)
     throw new AppError('Please log in again', 401);
 };
 

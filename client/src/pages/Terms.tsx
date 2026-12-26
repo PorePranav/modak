@@ -20,8 +20,8 @@ export default function Terms() {
           <li>You must be 18 or older to create an account and order.</li>
           <li>Give correct details, and keep them up to date.</li>
           <li>
-            Keep your password private. Tell us if you think someone else has
-            used your account.
+            We log you in with a code sent to your email. Never share that code.
+            Tell us if you think someone else has used your account.
           </li>
         </ul>
       </PolicySection>

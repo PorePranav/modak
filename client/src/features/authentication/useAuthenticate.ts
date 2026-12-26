@@ -32,6 +32,9 @@ export function useAuthenticate<Payload>(
     onSuccess: (user) => {
       queryClient.setQueryData(['user'], user);
       queryClient.invalidateQueries({ queryKey: ['cart'] });
+
+      if (!user.name) return;
+
       navigate(getLandingPath(user, from), {
         replace: true,
         viewTransition: true,

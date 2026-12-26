@@ -1,6 +1,5 @@
 import { createInterface } from 'node:readline/promises';
 
-import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import z from 'zod';
 
@@ -9,14 +8,14 @@ import {
   ProductCategory,
   UserRole,
 } from '../src/generated/prisma/client';
+import { emailSchema } from '../src/validators/common.validations';
 import { products, removedProductIds } from './products';
 
 dotenv.config({ path: '.env.local', quiet: true });
 
 const adminSchema = z.object({
   ADMIN_NAME: z.string().trim().min(2).max(50),
-  ADMIN_EMAIL: z.email(),
-  ADMIN_PASSWORD: z.string().min(8).max(20),
+  ADMIN_EMAIL: emailSchema,
 });
 
 const readAdmin = () => {
@@ -30,7 +29,6 @@ const readAdmin = () => {
   return {
     name: result.data.ADMIN_NAME,
     email: result.data.ADMIN_EMAIL,
-    password: result.data.ADMIN_PASSWORD,
   };
 };
 
@@ -91,34 +89,38 @@ const seedAdmin = async (
   prisma: PrismaClient,
   admin: ReturnType<typeof readAdmin>,
 ) => {
-  const existingUser = await prisma.user.findUnique({
-    where: { email: admin.email },
-  });
+  const [existingUser] = await prisma.$queryRaw<
+    { id: string; role: UserRole }[]
+  >`
+    SELECT "id", "role"::text FROM "User"
+    WHERE lower("email") = ${admin.email}
+    ORDER BY ("role" = 'ADMIN') DESC, "createdAt" ASC
+    LIMIT 1
+  `;
 
   if (existingUser?.role === UserRole.ADMIN) {
     console.log(`Admin ${admin.email} already exists, left unchanged`);
     return;
   }
 
-  const password = await bcrypt.hash(admin.password, 12);
-
-  // Signup does not verify emails, so promoting an existing customer also
-  // resets the password. Otherwise whoever registered the email gets admin.
-  await prisma.user.upsert({
-    where: { email: admin.email },
-    update: { role: UserRole.ADMIN, password, passwordChangedAt: new Date() },
-    create: {
-      name: admin.name,
-      email: admin.email,
-      password,
-      role: UserRole.ADMIN,
-      cart: { create: {} },
-    },
-  });
+  if (existingUser)
+    await prisma.user.update({
+      where: { id: existingUser.id },
+      data: { name: admin.name, role: UserRole.ADMIN },
+    });
+  else
+    await prisma.user.create({
+      data: {
+        name: admin.name,
+        email: admin.email,
+        role: UserRole.ADMIN,
+        cart: { create: {} },
+      },
+    });
 
   console.log(
     existingUser
-      ? `Existing user ${admin.email} is now an admin, with ADMIN_PASSWORD as the password`
+      ? `Existing user ${admin.email} is now an admin`
       : `Admin ${admin.email} created`,
   );
 };

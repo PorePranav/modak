@@ -8,7 +8,7 @@ type AuthCardProps = {
   title: string;
   message?: string;
   children: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
 };
 
 export default function AuthCard({
@@ -28,7 +28,7 @@ export default function AuthCard({
         </h1>
         {message && <p className="mt-2 text-center text-muted">{message}</p>}
         <div className="mt-6">{children}</div>
-        <p className="mt-6 text-center text-muted">{footer}</p>
+        {footer && <p className="mt-6 text-center text-muted">{footer}</p>}
       </div>
     </PageLayout>
   );

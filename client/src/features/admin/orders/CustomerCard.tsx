@@ -79,7 +79,7 @@ export default function CustomerCard({ order }: CustomerCardProps) {
       )}
       <p className="mt-4 border-t border-border pt-4 text-sm wrap-break-word text-muted">
         {user
-          ? `Account: ${user.name}, ${user.email}`
+          ? `Account: ${user.name ? `${user.name}, ` : ''}${user.email}`
           : `${sourceLabels[order.source]} order${
               order.takenBy ? `, taken by ${order.takenBy.name}` : ''
             }`}

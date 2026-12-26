@@ -65,7 +65,7 @@ function AccountMenu({ user }: AccountMenuProps) {
       >
         <HiOutlineUser className="h-6 w-6" aria-hidden="true" />
         <span className="hidden max-w-20 truncate sm:inline">
-          {user.name.split(' ')[0]}
+          {user.name?.split(' ')[0] ?? 'Account'}
         </span>
         <HiChevronDown
           className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}

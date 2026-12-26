@@ -1,13 +1,18 @@
 import api, { type ApiError } from './api';
-import type { LoginPayload, SignupPayload, User } from '../types/types';
+import type { LoginPayload, User } from '../types/types';
 
-export async function login({ email, password }: LoginPayload): Promise<User> {
-  const { data } = await api.post('/auth/login', { email, password });
+export async function sendLoginCode(email: string): Promise<string> {
+  const { data } = await api.post('/auth/loginCode', { email });
+  return data.data.loginCodeId;
+}
+
+export async function login(loginDetails: LoginPayload): Promise<User> {
+  const { data } = await api.post('/auth/login', loginDetails);
   return data.data;
 }
 
-export async function signup(newUser: SignupPayload): Promise<User> {
-  const { data } = await api.post('/auth/signup', newUser);
+export async function updateName(name: string): Promise<User> {
+  const { data } = await api.patch('/auth/me', { name });
   return data.data;
 }
 
